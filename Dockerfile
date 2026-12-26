@@ -13,6 +13,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-install-proj
 COPY src/ src/
 COPY configs/ configs/
 COPY tests/ tests/
+COPY results/features.csv results/features.csv
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked
 
 ENTRYPOINT ["/opt/computetrace-venv/bin/computetrace"]

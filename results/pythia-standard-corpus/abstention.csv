@@ -1,0 +1,2 @@
+protocol,policy,quantile,eligible,accepted,coverage_percent,large_errors_total,large_errors_avoided,large_errors_avoided_percent,checkpoints,trajectories,log10_mae,mape_percent,compute_mape_percent,within_30_percent,spearman,log10_r2,geometric_error_factor,median_predicted_over_reference,bayesian_interval95_empirical_coverage_percent
+paired_corpus_transfer,none,,36,36,100.0,5,0,0.0,36,6,0.3839430356960177,245.18389101589895,245.18389101589895,38.88888888888889,0.8079035947577559,0.3576690016584365,2.420711512905862,1.0827209536043048,

@@ -1,0 +1,29 @@
+{
+  "arguments": [
+    "analyze",
+    "--features",
+    "results/pythia-standard-seeds/features.csv",
+    "--output",
+    "results/v0.2/seeds",
+    "--abstention-policy",
+    "max_abs_z"
+  ],
+  "input_sha256": {
+    "results/pythia-standard-seeds/features.csv": "b90d37e9ace96d2fa25f637d22dc43a10023c325d6c071b50f37fb1f3f2df601",
+    "results/pythia-standard-seeds/layer_features.csv": "7638f1d632e7cc67c4c55d310419d7af5f21b834d032cc73b9c23ad501ae636b"
+  },
+  "checkpoint_rows_read": 54,
+  "selected_protocols": null,
+  "numerical_threads": 1,
+  "device": "CPU",
+  "input_type": "local CSV",
+  "elapsed_seconds": 10.995,
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.9",
+  "packages": {
+    "matplotlib": "3.11.2",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.17.1"
+  }
+}

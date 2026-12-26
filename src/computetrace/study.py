@@ -75,10 +75,10 @@ def read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(handle))
 
 
-def write_csv(path: Path, rows: list[dict]) -> None:
-    if not rows:
+def write_csv(path: Path, rows: list[dict], fieldnames: list[str] | None = None) -> None:
+    if not rows and not fieldnames:
         raise ValueError(f"No rows to write to {path}")
-    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+    fieldnames = fieldnames or list(dict.fromkeys(key for row in rows for key in row))
     with atomic_text(path) as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames, lineterminator="\n")
         writer.writeheader()

@@ -1,0 +1,26 @@
+{
+  "baseline_commit": "908268e83f6e12e503c0d8228dd8e205e5101fdd",
+  "command": "uv run --offline --locked --no-sync python scripts/verify_observations.py",
+  "implementation": "NumPy calibration-only standardization and centered regularized normal equations, alpha=1",
+  "early_transfer": {
+    "checkpoints": 23,
+    "full_factor": 583.4241671436325,
+    "without_rms_factor": 10.129512782483932,
+    "rms_test_z_min": 8.968254871804259,
+    "rms_test_z_max": 22.30549324849429,
+    "rms_log10_contribution_min": 1.0404855878361063,
+    "rms_log10_contribution_max": 2.5878551163393424
+  },
+  "pythia_size_holdout": {
+    "checkpoints": 24,
+    "full_factor": 2.7296462846983216,
+    "without_kurtosis_factor": 1.7886377359667864
+  },
+  "pythia_31m_step30000": {
+    "predicted_over_reference": 268.82837990095385,
+    "log10_residual": 2.4294751147678664,
+    "kurtosis_z": 7.63263970603837,
+    "kurtosis_log10_contribution": 2.6251227340052914
+  },
+  "elapsed_seconds": 0.033
+}

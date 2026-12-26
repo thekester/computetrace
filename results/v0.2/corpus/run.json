@@ -1,0 +1,32 @@
+{
+  "arguments": [
+    "analyze",
+    "--comparison-features",
+    "results/pythia-standard-corpus/features.csv",
+    "--protocol",
+    "paired_corpus_transfer",
+    "--output",
+    "results/v0.2/corpus"
+  ],
+  "input_sha256": {
+    "results/features.csv": "edc720690012f47275c991bf2a4d0ae210750d9b7e499dd849d8d8232f1b8609",
+    "results/pythia-standard-corpus/features.csv": "4db45a57dba7667477d850a81e4faf801a69c865af94e130bbb3a20b9abcd0e5",
+    "results/layer_features.csv": "a065c1d7825e57e34c3c829c507cdf56b7df8d383efb7d0bf1da15f91c50ba61"
+  },
+  "checkpoint_rows_read": 85,
+  "selected_protocols": [
+    "paired_corpus_transfer"
+  ],
+  "numerical_threads": 1,
+  "device": "CPU",
+  "input_type": "local CSV",
+  "elapsed_seconds": 7.027,
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.9",
+  "packages": {
+    "matplotlib": "3.11.2",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.17.1"
+  }
+}

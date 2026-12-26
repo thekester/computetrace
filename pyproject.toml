@@ -1,6 +1,6 @@
 [project]
 name = "computetrace"
-version = "0.1.0"
+version = "0.2.0"
 description = "A reproducible study of training-token estimates from open language-model checkpoints"
 requires-python = ">=3.11,<3.13"
 dependencies = [

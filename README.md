@@ -10,21 +10,28 @@ Adding weight statistics to WikiText loss reduced held-out Pythia log-MAE from 0
 
 With early Pythia calibration, all 23 DataDecide references fell inside the training-token range. The loss-plus-weights ridge model still placed zero predictions within ±30%. Loss alone placed one within that band, and the baseline using the median of log training tokens placed three. The corresponding geometric error factors were 583×, 5.68× and 2.55×. [Full results](results/report.md), [reference versus predicted tokens](results/figures/predictions.png).
 
+The [follow-up analysis](docs/transfer-diagnostics.md) attributes much of the transfer error to shifted block RMS, examines the Pythia 31M kurtosis transition with exact moments, and tests robust regression, abstention, seed and corpus transfer, and three theoretical compute conventions.
+
 ## Reproduce the study
 
-Run the following from the repository root with Python 3.11 and [uv](https://docs.astral.sh/uv/).
+The immutable v0.1 baseline is [commit 908268e](https://github.com/thekester/computetrace/tree/908268e83f6e12e503c0d8228dd8e205e5101fdd). The v0.2 runbook uses the published CSVs and writes to `results/v0.2/`. It includes a comparison against the archived baseline and commands for the existing supplemental CSV panels. [v0.2 runbook](results/v0.2/README.md), [claims register](CLAIMS.md).
+
+Run the following from the repository root with Python 3.11 and [uv](https://docs.astral.sh/uv/) and the locked environment already available.
 
 ```powershell
-uv sync --locked
-uv run --locked pytest
-uv run --locked computetrace extract
-uv run --locked computetrace extract --manifest configs/slm-tavenel.csv --allow-custom-code --output results/slm-tavenel
-uv run --locked computetrace analyze --personal-features results/slm-tavenel/features.csv
+uv run --offline --locked --no-sync python scripts/reproduce_v01.py
+uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/v0.2 --abstention-policy max_abs_z
+uv run --offline --locked --no-sync pytest -q
 ```
 
-The first extraction downloads public weights and evaluation texts into `cache/`. Keep several GB of free space. Repeating the same command resumes from completed checkpoints in `results/work/`. Add `--offline` to use only cached artifacts. The SLM-Tavenel command authorizes running the implementation from the pinned user-published Hugging Face model revisions. The main extraction uses installed libraries for model inference.
+### Regenerate checkpoint features
 
-For a quick run, extract `--select pythia-14m@step1000 --wiki-bytes 4096 --output cache/smoke`. For a study without the optional SLM-Tavenel cases, run `uv run --locked computetrace analyze` after the main extraction.
+Use a separate output directory for re-extraction. `--offline` reads the pinned weights and corpora from `cache/`. A network-enabled extraction downloads public weights and corpora. Repeating an extraction with the same settings resumes from its `work/` directory. The SLM-Tavenel option authorizes running the implementation from its pinned model revisions.
+
+```powershell
+uv run --offline --locked --no-sync computetrace extract --offline --output cache/reextracted
+uv run --offline --locked --no-sync computetrace extract --offline --manifest configs/slm-tavenel.csv --allow-custom-code --output cache/reextracted/slm-tavenel
+```
 
 ### Docker Desktop
 
@@ -33,9 +40,9 @@ docker build -t computetrace:local .
 New-Item -ItemType Directory -Force -Path cache,results | Out-Null
 $cacheMount = "type=bind,source=$($PWD.Path)\cache,target=/study/cache"
 $resultsMount = "type=bind,source=$($PWD.Path)\results,target=/study/results"
-docker run --rm --mount $cacheMount --mount $resultsMount computetrace:local extract
-docker run --rm --mount $cacheMount --mount $resultsMount computetrace:local extract --manifest configs/slm-tavenel.csv --allow-custom-code --output results/slm-tavenel
-docker run --rm --mount $resultsMount computetrace:local analyze --personal-features results/slm-tavenel/features.csv
+docker run --rm --network none --mount $cacheMount computetrace:local extract --offline --output cache/reextracted
+docker run --rm --network none --mount $cacheMount computetrace:local extract --offline --manifest configs/slm-tavenel.csv --allow-custom-code --output cache/reextracted/slm-tavenel
+docker run --rm --network none --mount $resultsMount computetrace:local analyze --personal-features results/slm-tavenel/features.csv --output results/v0.2 --abstention-policy max_abs_z
 ```
 
 ## Protocol

@@ -3,6 +3,7 @@
 import math
 import re
 from collections import defaultdict
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,16 @@ STRIDE = 192
 WINDOW_BATCH = 8
 SAMPLE_PER_TENSOR = 8192
 NEAR_ZERO = 1e-4
+
+
+@contextmanager
+def open_weights(path: Path):
+    is_safetensors = Path(path).suffix == ".safetensors"
+    reader = safe_open(path, framework="pt", device="cpu") if is_safetensors else nullcontext(
+        torch.load(path, map_location="cpu", weights_only=True)
+    )
+    with reader as state:
+        yield state.keys(), state.get_tensor if is_safetensors else state.__getitem__
 
 
 def tensor_statistics(values: torch.Tensor, rng: np.random.Generator) -> dict:
@@ -50,12 +61,12 @@ def weight_features(path: Path) -> tuple[dict, list[dict]]:
     layers = defaultdict(list)
     rng = np.random.default_rng(433)
     stored_dtypes = set()
-    with safe_open(path, framework="pt", device="cpu") as state:
-        for name in sorted(state.keys()):
+    with open_weights(path) as (names, get_tensor):
+        for name in sorted(names):
             match = LAYER_PREFIX.search(name)
             if not match:
                 continue
-            tensor = state.get_tensor(name)
+            tensor = get_tensor(name)
             if tensor.ndim == 2 and tensor.is_floating_point():
                 stored_dtypes.add(str(tensor.dtype).removeprefix("torch."))
                 layers[int(match[2])].append(tensor_statistics(tensor, rng))
@@ -147,10 +158,12 @@ def extract_checkpoint(
         "token": False,
         "local_files_only": offline,
     }
-    path = hf_hub_download(checkpoint.repo, "model.safetensors", **common)
+    use_safetensors = checkpoint.family != "pythia-standard"
+    filename = "model.safetensors" if use_safetensors else "pytorch_model.bin"
+    path = hf_hub_download(checkpoint.repo, filename, **common)
     weights, layers = weight_features(path)
     custom_code = checkpoint.family == "slm-tavenel" and allow_custom_code
-    model_options = {"dtype": torch.float32, "use_safetensors": True, **common}
+    model_options = {"dtype": torch.float32, "use_safetensors": use_safetensors, "weights_only": True, **common}
     if checkpoint.family == "datadecide":
         from hf_olmo import OLMoConfig, OLMoForCausalLM, OLMoTokenizerFast
 

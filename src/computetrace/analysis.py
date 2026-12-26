@@ -6,11 +6,10 @@ from pathlib import Path
 
 import numpy as np
 from scipy.stats import spearmanr
-from sklearn.ensemble import RandomForestRegressor
-from sklearn.linear_model import LinearRegression, Ridge
-from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
 
+from .diagnostics import DISTANCE_SIGNALS, RidgeDiagnostics, abstention_for_fold, summarize_abstention
+from .estimators import ROBUST_METHODS, feature_matrix, make_estimator
+from .numerics import finite_mean, finite_number, from_log10, log_predictions
 from .study import atomic_text, write_csv
 
 SIZE = ("log10_parameters",)
@@ -25,14 +24,32 @@ SIGNALS = {
     "weights": WEIGHTS,
     "loss+weights": LOSS + WEIGHTS,
     "size+loss": SIZE + LOSS,
+    "size+weights": SIZE + WEIGHTS,
     "size+loss+weights": SIZE + LOSS + WEIGHTS,
 }
+BASE_SIGNALS = tuple(SIGNALS)
+ABLATIONS = {}
+FEATURE_NAMES = {SIZE[0]: "size", LOSS[0]: "loss"} | {name: name.removeprefix("weight_") for name in WEIGHTS}
+for parent in BASE_SIGNALS:
+    for column in SIGNALS[parent]:
+        name = f"{parent}:without_{FEATURE_NAMES[column]}"
+        ABLATIONS[name] = parent, (column,)
+        SIGNALS[name] = tuple(other for other in SIGNALS[parent] if other != column)
+for parent in ("loss+weights", "size+loss+weights"):
+    removed = ("weight_rms", "weight_kurtosis")
+    name = f"{parent}:without_rms+kurtosis"
+    ABLATIONS[name] = parent, removed
+    SIGNALS[name] = tuple(column for column in SIGNALS[parent] if column not in removed)
+
 PROTOCOLS = {
     "pythia_size_holdout": "Pythia size holdout",
     "datadecide_size_holdout": "DataDecide size holdout",
     "transfer_full": "Pythia → DataDecide, primary checkpoints",
     "transfer_early": "Pythia → DataDecide, early calibration",
     "personal": "Pythia → SLM-Tavenel, exploratory",
+    "standard_seed_holdout": "Standard Pythia seed holdout within size",
+    "standard_size_holdout": "Standard Pythia size holdout across seeds",
+    "paired_corpus_transfer": "Matched standard and deduplicated Pythia corpus transfer",
 }
 
 
@@ -42,6 +59,18 @@ class Fold:
     name: str
     train: list[dict]
     test: list[dict]
+
+    def __post_init__(self):
+        train = {trajectory_id(row) for row in self.train}
+        test = {trajectory_id(row) for row in self.test}
+        if not train or not test:
+            raise ValueError(f"Expected nonempty calibration and test sets for {self.name}")
+        if train & test:
+            raise ValueError(f"A training trajectory crosses calibration and test in {self.name}")
+
+
+def trajectory_id(row):
+    return row.get("family"), row["trajectory"]
 
 
 def make_folds(rows: list[dict]):
@@ -65,69 +94,180 @@ def make_folds(rows: list[dict]):
     if early and personal:
         yield Fold("personal", "slm-tavenel", early, personal)
 
+    standard = [row for row in rows if row["family"] == "pythia-standard" and row["role"] == "primary"]
+    sizes = defaultdict(list)
+    for row in standard:
+        sizes[row["trajectory"].rsplit("-seed", 1)[0]].append(row)
+    for size, members in sorted(sizes.items()):
+        seeds = sorted({row["trajectory"] for row in members})
+        if len(seeds) >= 2:
+            for held_out in seeds:
+                train = [row for row in members if row["trajectory"] != held_out]
+                test = [row for row in members if row["trajectory"] == held_out]
+                yield Fold("standard_seed_holdout", held_out, train, test)
+        if len(sizes) >= 2:
+            train = [row for other, group in sizes.items() if other != size for row in group]
+            yield Fold("standard_size_holdout", size, train, members)
+
+    standard_pairs = defaultdict(list)
+    deduplicated_pairs = defaultdict(list)
+    for row in rows:
+        if row["family"] == "pythia-standard-paired" and row["role"] == "primary":
+            standard_pairs[row["trajectory"]].append(row)
+    for row in pythia:
+        deduplicated_pairs[row["trajectory"]].append(row)
+    for size in sorted(standard_pairs.keys() & deduplicated_pairs.keys()):
+        standard_run, deduplicated_run = standard_pairs[size], deduplicated_pairs[size]
+        if {int(row["step"]) for row in standard_run} != {int(row["step"]) for row in deduplicated_run}:
+            raise ValueError(f"Paired corpus comparison requires matching steps for {size}")
+        if len({int(row["parameters"]) for row in standard_run + deduplicated_run}) != 1:
+            raise ValueError(f"Paired corpus comparison requires matching parameter counts for {size}")
+        if ({(int(row["step"]), int(row["train_tokens"])) for row in standard_run}
+                != {(int(row["step"]), int(row["train_tokens"])) for row in deduplicated_run}):
+            raise ValueError(f"Paired corpus comparison requires matching token positions for {size}")
+        yield Fold("paired_corpus_transfer", f"{size}:standard_to_deduped", standard_run, deduplicated_run)
+        yield Fold("paired_corpus_transfer", f"{size}:deduped_to_standard", deduplicated_run, standard_run)
+
 
 def estimate(fold: Fold, method: str, feature_set: str) -> np.ndarray:
-    log_tokens = np.log10([int(row["train_tokens"]) for row in fold.train])
+    logs, _ = fit_predict(fold, method, feature_set)
+    return np.array([from_log10(log) for log in logs], dtype=float)
+
+
+def fit_predict(fold: Fold, method: str, feature_set: str, diagnostics=None):
+    tokens = [int(row["train_tokens"]) for row in fold.train]
+    if min(tokens) <= 0:
+        raise ValueError(f"Nonpositive calibration token count in {fold.name}")
+    log_tokens = np.log10(tokens)
     if method == "median":
-        return np.full(len(fold.test), 10 ** float(np.median(log_tokens)))
+        return np.full(len(fold.test), np.median(log_tokens)), None
     names = SIGNALS[feature_set]
-    train = np.array([[float(row[name]) for name in names] for row in fold.train])
-    test = np.array([[float(row[name]) for name in names] for row in fold.test])
-    methods = {
-        "ridge": make_pipeline(StandardScaler(), Ridge(alpha=1.0)),
-        "linear": make_pipeline(StandardScaler(), LinearRegression()),
-        "random_forest": RandomForestRegressor(n_estimators=256, min_samples_leaf=2, random_state=433),
-    }
-    prediction = methods[method].fit(train, log_tokens).predict(test)
-    return 10**prediction
+    if not names:
+        return np.full(len(fold.test), log_tokens.mean()), None
+    train, test = feature_matrix(fold.train, names), feature_matrix(fold.test, names)
+    model = make_estimator(method).fit(train, log_tokens)
+    if method == "bayesian_ridge":
+        log_predictions, uncertainty = model.predict(test, return_std=True)
+    else:
+        log_predictions, uncertainty = model.predict(test), None
+    if not np.isfinite(log_predictions).all():
+        raise ValueError(f"Nonfinite log-token prediction for {fold.name}/{method}/{feature_set}")
+    if diagnostics is not None and method == "ridge":
+        diagnostics.record(fold, feature_set, names, model, train, test, log_predictions)
+    return log_predictions, uncertainty
 
 
-def predictions_for(fold: Fold):
+def predictions_for(fold: Fold, diagnostics=None):
     train_tokens = [int(row["train_tokens"]) for row in fold.train]
     lower, upper = min(train_tokens), max(train_tokens)
     variants = [("median", "none"), *(("ridge", name) for name in SIGNALS)]
-    variants.extend((method, name) for method in ("linear", "random_forest") for name in ("loss", "loss+weights"))
+    variants.extend((method, name) for method in ("linear", "random_forest", *ROBUST_METHODS)
+                    for name in ("loss", "loss+weights"))
     for method, name in variants:
-        for row, value in zip(fold.test, estimate(fold, method, name), strict=True):
+        logs, uncertainty = fit_predict(fold, method, name, diagnostics)
+        for i, row in enumerate(fold.test):
+            log_prediction = float(logs[i])
+            value = from_log10(log_prediction)
             observed = int(row["train_tokens"])
+            if observed <= 0:
+                raise ValueError(f"Nonpositive test token count in {fold.name}")
+            log_observed = float(np.log10(observed))
+            log_residual = log_prediction - log_observed
+            ratio = from_log10(log_residual)
+            relative_error = abs(ratio - 1) if ratio is not None else (1.0 if log_residual < 0 else None)
             flops = float(row["reference_flops"]) if row["reference_flops"] else None
-            inferred_flops = 6 * int(row["parameters"]) * float(value) if flops is not None else None
+            inferred_flops = from_log10(log_prediction + np.log10(6 * int(row["parameters"]))) if flops is not None else None
             yield {
                 "protocol": fold.protocol, "fold": fold.name, "method": method, "signals": name,
                 "family": row["family"], "trajectory": row["trajectory"], "ref": row["ref"],
-                "role": row["role"], "tokens": observed, "predicted_tokens": float(value),
+                "role": row["role"], "tokens": observed, "predicted_tokens": value,
+                "reference_log10_tokens": log_observed, "predicted_log10_tokens": log_prediction,
+                "log10_residual": log_residual, "absolute_log10_residual": abs(log_residual),
+                "predicted_over_reference": ratio, "absolute_relative_token_error": relative_error,
                 "train_min_tokens": lower, "train_max_tokens": upper, "within_train_range": lower <= observed <= upper,
                 "reference_flops": flops, "predicted_flops": inferred_flops,
-                "absolute_relative_compute_error": abs(inferred_flops / flops - 1) if flops else None,
+                "absolute_relative_compute_error": relative_error if flops is not None else None,
+                "bayesian_log10_predictive_std": None if uncertainty is None else uncertainty[i],
+                "bayesian_interval95_low_tokens": None if uncertainty is None else from_log10(log_prediction - 1.96 * uncertainty[i]),
+                "bayesian_interval95_high_tokens": None if uncertainty is None else from_log10(log_prediction + 1.96 * uncertainty[i]),
             }
 
 
 def metrics(predictions: list[dict]) -> dict:
     actual = np.array([row["tokens"] for row in predictions], dtype=float)
-    predicted = np.array([row["predicted_tokens"] for row in predictions], dtype=float)
-    log_actual, log_predicted = np.log10(actual), np.log10(predicted)
+    log_actual, log_predicted = np.log10(actual), log_predictions(predictions)
     errors = log_predicted - log_actual
-    relative = abs(predicted / actual - 1)
+    ratios = [from_log10(error) for error in errors]
+    relative = [abs(ratio - 1) if ratio is not None else (1.0 if error < 0 else None)
+                for ratio, error in zip(ratios, errors, strict=True)]
+    log_mae = finite_mean(list(abs(errors)))
+    low, high = np.log10(0.7), np.log10(1.3)
+    within = ((errors >= low) | np.isclose(errors, low, rtol=0, atol=1e-14)) & (
+        (errors <= high) | np.isclose(errors, high, rtol=0, atol=1e-14))
     log_variance = np.sum((log_actual - log_actual.mean()) ** 2)
     varies = len(set(actual)) > 1
-    has_ranks = varies and len(set(np.round(log_predicted, 12))) > 1
+    ranks = [round(float(value), 12) for value in log_predicted]
+    has_ranks = varies and len(set(ranks)) > 1
     compute_errors = [row["absolute_relative_compute_error"] for row in predictions
-                      if row["absolute_relative_compute_error"] is not None]
+                      if row.get("reference_flops") is not None or row.get("absolute_relative_compute_error") is not None]
+    interval_hits = [row["bayesian_interval95_low_tokens"] <= row["tokens"] <= row["bayesian_interval95_high_tokens"]
+                     for row in predictions if row.get("bayesian_interval95_low_tokens") is not None
+                     and row.get("bayesian_interval95_high_tokens") is not None]
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        r2 = finite_number(1 - np.dot(errors, errors) / log_variance) if varies else None
     return {
         "checkpoints": len(predictions),
-        "trajectories": len({row["trajectory"] for row in predictions}),
-        "log10_mae": float(np.mean(abs(errors))),
-        "mape_percent": float(100 * relative.mean()),
-        "compute_mape_percent": float(100 * np.mean(compute_errors)) if compute_errors else None,
-        "within_30_percent": float(100 * np.mean((predicted >= 0.7 * actual) & (predicted <= 1.3 * actual))),
-        "spearman": float(spearmanr(actual, np.round(log_predicted, 12)).statistic) if has_ranks else None,
-        "log10_r2": float(1 - np.dot(errors, errors) / log_variance) if varies else None,
-        "geometric_error_factor": float(10 ** np.mean(abs(errors))),
-        "median_predicted_over_reference": float(np.median(predicted / actual)),
+        "trajectories": len({trajectory_id(row) for row in predictions}),
+        "log10_mae": log_mae,
+        "mape_percent": finite_mean(relative, 100),
+        "compute_mape_percent": finite_mean(compute_errors, 100),
+        "within_30_percent": float(100 * np.mean(within)),
+        "spearman": float(spearmanr(actual, ranks).statistic) if has_ranks else None,
+        "log10_r2": r2,
+        "geometric_error_factor": from_log10(log_mae) if log_mae is not None else None,
+        "median_predicted_over_reference": float(np.quantile(ratios, 0.5)) if None not in ratios else None,
+        "unrepresentable_predictions": sum(row["predicted_tokens"] is None for row in predictions),
+        "unrepresentable_ratios": ratios.count(None),
+        "bayesian_interval95_empirical_coverage_percent": 100 * float(np.mean(interval_hits)) if interval_hits else None,
     }
 
 
-def summarize(predictions: list[dict], dimension: str) -> list[dict]:
+def trajectory_macro_metrics(predictions: list[dict]) -> dict:
+    groups = defaultdict(list)
+    for row in predictions:
+        groups[trajectory_id(row)].append(row)
+    scores = [metrics(group) for group in groups.values()]
+    log_mae = finite_mean([score["log10_mae"] for score in scores])
+    return {
+        "checkpoints": len(predictions), "trajectories": len(scores), "macro_log10_mae": log_mae,
+        "macro_geometric_error_factor": from_log10(log_mae) if log_mae is not None else None,
+        "macro_mape_percent": finite_mean([score["mape_percent"] for score in scores]),
+        "macro_within_30_percent": finite_mean([score["within_30_percent"] for score in scores]),
+    }
+
+
+def summarize_ablations(predictions: list[dict]) -> list[dict]:
+    groups = defaultdict(list)
+    for row in predictions:
+        if row["method"] == "ridge":
+            groups[(row["protocol"], "pooled", row["signals"])].append(row)
+            groups[(row["protocol"], row["fold"], row["signals"])].append(row)
+    scores = {key: metrics(group) for key, group in groups.items()}
+    result = []
+    for (protocol, fold, signals), score in scores.items():
+        baseline, removed = ABLATIONS.get(signals, (signals, ()))
+        base_score = scores[(protocol, fold, baseline)]
+        delta = score["log10_mae"] - base_score["log10_mae"]
+        result.append({
+            "protocol": protocol, "fold": fold, "signals": signals,
+            "with_size": "log10_parameters" in SIGNALS[signals], "features": ",".join(SIGNALS[signals]),
+            "removed": ",".join(removed), "removal_count": len(removed),
+            "comparison": baseline, "delta_log10_mae": delta, "factor_over_comparison": from_log10(delta),
+        } | score)
+    return result
+
+
+def summarize(predictions: list[dict], dimension: str, score=metrics) -> list[dict]:
     groups = defaultdict(list)
     for row in predictions:
         key = row["protocol"], row["method"], row["signals"]
@@ -137,9 +277,14 @@ def summarize(predictions: list[dict], dimension: str) -> list[dict]:
                 scope = "in range" if row["within_train_range"] else "out of range"
                 groups[(*key, scope)].append(row)
         else:
-            groups[(*key, row[dimension])].append(row)
-    return [dict(protocol=p, method=m, signals=s, **{dimension: d}) | metrics(group)
-            for (p, m, s, d), group in groups.items()]
+            groups[(*key, row["family"], row[dimension])].append(row)
+    result = []
+    for (protocol, method, signals, *labels), group in groups.items():
+        group_key = {"protocol": protocol, "method": method, "signals": signals, dimension: labels[-1]}
+        if dimension != "scope":
+            group_key["family"] = labels[0]
+        result.append(group_key | score(group))
+    return result
 
 
 def learning_correlations(rows: list[dict]) -> list[dict]:
@@ -164,7 +309,7 @@ def write_report(output: Path, summary: list[dict], predictions: list[dict], row
     for row in rows:
         counts[(row["family"], row["role"])] += 1
     with atomic_text(output / "report.md") as handle:
-        handle.write("# ComputeTrace pilot results\n\n")
+        handle.write("# ComputeTrace v0.2 analysis\n\n")
         handle.write("Training-token estimates use checkpoint weights and fixed evaluation texts. "
                      "The reference compute proxy is `6 × parameter count × training tokens`.\n\n")
         handle.write("| Family | Role | Checkpoints |\n|---|---|---:|\n")
@@ -179,11 +324,15 @@ def write_report(output: Path, summary: list[dict], predictions: list[dict], row
         for row in summary:
             if row["protocol"] == "personal" or row["method"] not in {"median", "ridge"}:
                 continue
+            if row["method"] == "ridge" and row["signals"] not in BASE_SIGNALS:
+                continue
             if row["scope"] != "all" and row["signals"] not in {"none", "loss", "loss+weights"}:
                 continue
+            factor = f"{row['geometric_error_factor']:.2f}×" if row["geometric_error_factor"] is not None else "—"
+            mape = f"{row['mape_percent']:.1f}%" if row["mape_percent"] is not None else "—"
             handle.write(f"| {PROTOCOLS[row['protocol']]} | {row['scope']} | {row['method']} | {row['signals']} | "
-                         f"{row['checkpoints']} | {row['log10_mae']:.3f} | {row['geometric_error_factor']:.2f}× | "
-                         f"{row['mape_percent']:.1f}% | {row['within_30_percent']:.1f}% |\n")
+                         f"{row['checkpoints']} | {row['log10_mae']:.3f} | {factor} | "
+                         f"{mape} | {row['within_30_percent']:.1f}% |\n")
         personal = [row for row in predictions if row["protocol"] == "personal"
                     and row["method"] == "ridge" and row["signals"] in {"loss", "loss+weights"}]
         if personal:
@@ -193,25 +342,58 @@ def write_report(output: Path, summary: list[dict], predictions: list[dict], row
             handle.write("| Checkpoint | Signals | Reference tokens | Estimated tokens | In train range |\n"
                          "|---|---|---:|---:|---|\n")
             for row in personal:
+                prediction = f"{row['predicted_tokens']:,.0f}" if row["predicted_tokens"] is not None else "—"
                 handle.write(f"| {row['trajectory']} | {row['signals']} | {row['tokens']:,} | "
-                             f"{row['predicted_tokens']:,.0f} | {row['within_train_range']} |\n")
-        handle.write("\nSee `summary.csv` for all estimators and metrics, `trajectory_metrics.csv` for per-size "
-                     "results, and `learning_correlations.csv` for within-trajectory trends.\n")
+                             f"{prediction} | {row['within_train_range']} |\n")
+        handle.write("\n`summary.csv` weights checkpoints equally. `trajectory_metrics.csv` reports each trajectory "
+                     "separately. `trajectory_summary.csv` gives each trajectory equal weight. "
+                     "Out-of-range token representations are blank and finite log residuals remain in `predictions.csv`.\n")
 
 
-def analyze_study(rows: list[dict], output: Path, layers: list[dict]) -> None:
+def analyze_study(rows: list[dict], output: Path, layers: list[dict], abstention_quantile: float = 0.95,
+                  protocols: list[str] | None = None, abstention_policy: str = "none") -> None:
     from .plots import write_plots
+    from .publication import write_publication_figures
 
     identities = [(row["family"], row["trajectory"], row["step"]) for row in rows]
     if len(set(identities)) != len(identities):
         raise ValueError("Features contain duplicate family/trajectory/step combinations")
-    predictions = [prediction for fold in make_folds(rows) for prediction in predictions_for(fold)]
+    folds = list(make_folds(rows))
+    missing = set(protocols or ()) - {fold.protocol for fold in folds}
+    if missing:
+        raise ValueError(f"Requested protocols have no available folds: {', '.join(sorted(missing))}")
+    diagnostics = RidgeDiagnostics()
+    predictions = []
+    abstentions = []
+    used = set()
+    for fold in folds:
+        if protocols and fold.protocol not in protocols:
+            continue
+        used.update((row["family"], row["trajectory"], row["step"]) for row in fold.train + fold.test)
+        current = list(predictions_for(fold, diagnostics))
+        baseline = [row for row in current if row["method"] == "ridge" and row["signals"] == DISTANCE_SIGNALS]
+        abstentions.extend(abstention_for_fold(fold, SIGNALS[DISTANCE_SIGNALS], baseline, abstention_quantile,
+                                               abstention_policy))
+        predictions.extend(current)
     if not predictions:
-        raise ValueError("No valid splits. Extract at least two sizes from Pythia or DataDecide.")
+        raise ValueError("No valid splits for the available checkpoints and selected protocols.")
+    if protocols:
+        rows = [row for row in rows if (row["family"], row["trajectory"], row["step"]) in used]
+        layers = [row for row in layers if (row["family"], row["trajectory"], row["step"]) in used]
     summary = summarize(predictions, "scope")
     write_csv(output / "predictions.csv", predictions)
     write_csv(output / "summary.csv", summary)
     write_csv(output / "trajectory_metrics.csv", summarize(predictions, "trajectory"))
+    write_csv(output / "trajectory_summary.csv", summarize(predictions, "scope", trajectory_macro_metrics))
     write_csv(output / "learning_correlations.csv", learning_correlations(rows))
+    diagnostics.write(output)
+    ablations = summarize_ablations(predictions)
+    write_csv(output / "feature_ablation.csv", ablations)
+    write_csv(output / "robustness.csv", [row for row in summary if row["scope"] == "all"
+                                         and row["signals"] in {"none", "loss", "loss+weights"}])
+    write_csv(output / "abstention_predictions.csv", abstentions)
+    coverage = summarize_abstention(abstentions, metrics, trajectory_macro_metrics)
+    write_csv(output / "abstention.csv", coverage)
     write_report(output, summary, predictions, rows)
     write_plots(output, rows, predictions, summary, layers)
+    write_publication_figures(output / "figures", ablations, diagnostics, coverage)

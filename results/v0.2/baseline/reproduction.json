@@ -1,0 +1,74 @@
+{
+  "baseline_commit": "908268e83f6e12e503c0d8228dd8e205e5101fdd",
+  "command": "uv run --offline --locked --no-sync python scripts/reproduce_v01.py",
+  "snapshot_subprocess": [
+    "python",
+    "-m",
+    "computetrace.cli",
+    "analyze",
+    "--features",
+    "results/features.csv",
+    "--personal-features",
+    "results/slm-tavenel/features.csv",
+    "--output",
+    "reproduced"
+  ],
+  "input_sha256": {
+    "results/features.csv": "edc720690012f47275c991bf2a4d0ae210750d9b7e499dd849d8d8232f1b8609",
+    "results/slm-tavenel/features.csv": "8537241428652277c836b181a42f449a28cdc5cb8bf56e80189ea4773c976c76",
+    "results/layer_features.csv": "a065c1d7825e57e34c3c829c507cdf56b7df8d383efb7d0bf1da15f91c50ba61"
+  },
+  "thread_environment": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "numeric_rtol": 1e-08,
+  "numeric_atol": 1e-10,
+  "tables": {
+    "predictions.csv": {
+      "rows": 1067,
+      "exact_bytes": true,
+      "max_relative_numeric_difference": 0.0
+    },
+    "summary.csv": {
+      "rows": 88,
+      "exact_bytes": true,
+      "max_relative_numeric_difference": 0.0
+    },
+    "trajectory_metrics.csv": {
+      "rows": 220,
+      "exact_bytes": true,
+      "max_relative_numeric_difference": 0.0
+    },
+    "learning_correlations.csv": {
+      "rows": 80,
+      "exact_bytes": true,
+      "max_relative_numeric_difference": 0.0
+    }
+  },
+  "figures": {
+    "figures/ablations.png": {
+      "exact_bytes": true
+    },
+    "figures/layer_profiles.png": {
+      "exact_bytes": true
+    },
+    "figures/learning_curves.png": {
+      "exact_bytes": true
+    },
+    "figures/predictions.png": {
+      "exact_bytes": true
+    }
+  },
+  "report_text_equal": true,
+  "elapsed_seconds": 7.295,
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.9",
+  "packages": {
+    "matplotlib": "3.11.2",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.17.1"
+  }
+}

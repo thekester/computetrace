@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import platform
+import sys
+import time
 from dataclasses import asdict
 from fnmatch import fnmatchcase
 from importlib.metadata import version
@@ -85,27 +87,66 @@ def extract(args) -> None:
 
 
 def analyze(args) -> None:
+    from threadpoolctl import threadpool_limits
+
     from .analysis import analyze_study
 
+    started = time.perf_counter()
+    published = Path(__file__).resolve().parents[2] / "results"
+    if args.output.resolve() == published.resolve():
+        raise ValueError("The results root holds the published v0.1 artifacts. Use results/v0.2 or another output directory.")
     rows = read_csv(args.features)
+    additional = [*args.comparison_features]
     if args.personal_features:
+        additional.append(args.personal_features)
+    for path in additional:
         main_metadata = args.features.with_name("extraction.json")
-        personal_metadata = args.personal_features.with_name("extraction.json")
-        if main_metadata.is_file() and personal_metadata.is_file():
+        other_metadata = path.with_name("extraction.json")
+        if main_metadata.is_file() and other_metadata.is_file():
             main_corpora = json.loads(main_metadata.read_text(encoding="utf-8"))["corpora"]
-            personal_corpora = json.loads(personal_metadata.read_text(encoding="utf-8"))["corpora"]
-            if main_corpora != personal_corpora:
-                raise ValueError("The public and personal features use different evaluation corpora")
-        rows.extend(read_csv(args.personal_features))
+            other_corpora = json.loads(other_metadata.read_text(encoding="utf-8"))["corpora"]
+            if main_corpora != other_corpora:
+                raise ValueError(f"The features in {path} use different evaluation corpora")
+        rows.extend(read_csv(path))
     layers_path = args.features.with_name("layer_features.csv")
     layers = read_csv(layers_path) if layers_path.is_file() else []
-    analyze_study(rows, args.output, layers)
+    with threadpool_limits(limits=1):
+        analyze_study(rows, args.output, layers, args.abstention_quantile, args.protocol, args.abstention_policy)
+    inputs = [args.features, *additional, *([layers_path] if layers_path.is_file() else [])]
+    write_json(args.output / "run.json", {
+        "arguments": sys.argv[1:], "input_sha256": {path.as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+                                                 for path in inputs},
+        "checkpoint_rows_read": len(rows), "selected_protocols": args.protocol, "numerical_threads": 1,
+        "device": "CPU", "input_type": "local CSV", "elapsed_seconds": round(time.perf_counter() - started, 3),
+        "platform": platform.platform(), "python": platform.python_version(),
+        "packages": {name: version(name) for name in ("matplotlib", "numpy", "scikit-learn", "scipy")},
+    })
+
+
+def transition(args) -> None:
+    from .transition import transition_study
+
+    transition_study(args.manifest, args.cache, args.output, args.offline)
+
+
+def compute(args) -> None:
+    from .compute import compute_study
+
+    paths = [args.features, *args.additional_features]
+    compute_study(paths, args.cache, args.output, args.offline)
 
 
 def positive_int(raw: str) -> int:
     value = int(raw)
     if value < 1:
         raise argparse.ArgumentTypeError("Expected a positive integer")
+    return value
+
+
+def quantile(raw: str) -> float:
+    value = float(raw)
+    if not 0 < value <= 1:
+        raise argparse.ArgumentTypeError("Expected a quantile in (0, 1]")
     return value
 
 
@@ -126,8 +167,28 @@ def main() -> None:
     analysis = commands.add_parser("analyze", help="Fit estimators and generate scientific artifacts")
     analysis.add_argument("--features", type=Path, default=Path("results/features.csv"))
     analysis.add_argument("--personal-features", type=Path)
-    analysis.add_argument("--output", type=Path, default=Path("results"))
+    analysis.add_argument("--comparison-features", type=Path, action="append", default=[])
+    analysis.add_argument("--protocol", action="append", help="Run only the named analysis protocol")
+    analysis.add_argument("--output", type=Path, default=Path("results/v0.2"))
+    analysis.add_argument("--abstention-quantile", type=quantile, default=0.95)
+    analysis.add_argument("--abstention-policy", choices=("none", "max_abs_z", "nearest_neighbor", "mahalanobis"),
+                          default="none")
     analysis.set_defaults(run=analyze)
+
+    moments = commands.add_parser("transition", help="Compare exact and sampled block-weight moments")
+    moments.add_argument("--manifest", type=Path, default=Path("configs/pythia-31m-transition.csv"))
+    moments.add_argument("--cache", type=Path, default=Path("cache"))
+    moments.add_argument("--output", type=Path, default=Path("results/pythia-31m-transition"))
+    moments.add_argument("--offline", action="store_true")
+    moments.set_defaults(run=transition)
+
+    flops = commands.add_parser("compute", help="Calculate FLOP proxies for labelled checkpoints")
+    flops.add_argument("--features", type=Path, default=Path("results/features.csv"))
+    flops.add_argument("--additional-features", type=Path, action="append", default=[])
+    flops.add_argument("--cache", type=Path, default=Path("cache"))
+    flops.add_argument("--output", type=Path, default=Path("results"))
+    flops.add_argument("--offline", action="store_true")
+    flops.set_defaults(run=compute)
 
     args = parser.parse_args()
     args.run(args)
