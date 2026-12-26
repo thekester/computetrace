@@ -1,0 +1,18 @@
+{
+  "protocol_commit": "d15c8f334556876dcd390ed4b052ef7126fd6440",
+  "publication_receipt": {
+    "repository": "thekester/computetrace",
+    "branch": "research/lr-near-match-preregistration",
+    "commit": "d15c8f334556876dcd390ed4b052ef7126fd6440",
+    "remote_observed_at_utc": "2026-12-26T21:24:03.2161150+00:00"
+  },
+  "started_at_utc": "2026-12-26T21:24:15.092485+00:00",
+  "elapsed_seconds": 128.656,
+  "excluded_pairs": 0,
+  "pytorch": "2.9.1+cpu",
+  "input_sha256": {
+    "train.npy": "d6ace8c103cf25c36e8be88e2332887f3dab170c495b922cd3e3dd91c5d0a2e7",
+    "validation.npy": "323b66cf2994cca2252c6fa4b4ebc3f6a8a1c0debf81ebf4085456ef287ef0a4",
+    "tokenizer.json": "18fa0da190f577fece7d8afff45e817add5343f5416e98859974dcbd61d5685e"
+  }
+}

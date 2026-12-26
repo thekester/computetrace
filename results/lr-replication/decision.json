@@ -1,0 +1,9 @@
+{
+  "successes": 2,
+  "seed_blocks": 12,
+  "proportion": 0.16666666666666666,
+  "ci_low": 0.020862525459661815,
+  "ci_high": 0.4841377486860765,
+  "threshold": 0.25,
+  "classification": "INCONCLUSIVE"
+}
