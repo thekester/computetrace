@@ -1,0 +1,34 @@
+{
+  "folds": 390,
+  "protocols_executed": [
+    "extrapolation_holdout",
+    "interpolation_holdout",
+    "matched_step_control",
+    "seed_holdout",
+    "seed_step_holdout",
+    "size_holdout"
+  ],
+  "prediction_rows": 4860,
+  "input_sha256": {
+    "results/pythia-standard-seeds/features.csv": "b90d37e9ace96d2fa25f637d22dc43a10023c325d6c071b50f37fb1f3f2df601",
+    "results/literature-audit/standard/checkpoint_profiles.csv": "0337b375a1de8cbfd2411b59e0f062a404d78cf15c4e2bc61bd3dc0e0997b116"
+  },
+  "elapsed_seconds": 14.348,
+  "features": [
+    "none",
+    "loss",
+    "weights",
+    "loss+weights"
+  ],
+  "exploratory_features": [
+    "fan_in_rms",
+    "matrix_type_rms",
+    "layer_quantiles",
+    "exact_kurtosis",
+    "exact_weights",
+    "loss+exact_weights"
+  ],
+  "paired_bootstrap_replicates": 20000,
+  "elapsed_unit": "wall seconds",
+  "numeric_threads": 1
+}

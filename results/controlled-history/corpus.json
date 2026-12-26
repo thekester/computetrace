@@ -1,0 +1,17 @@
+{
+  "corpus": "roneneldan/TinyStories",
+  "revision": "f54c09fd23315a6f9c86f9dc80f725de7d8f9c64",
+  "train_shard": "train-00000-of-00004-2d5a1467fff1081b.parquet",
+  "validation_shard": "validation-00000-of-00001-869c898b519ad725.parquet",
+  "train_shard_sha256": "77cf780cebe52b6e83e3a2ac84bc56d8059363113e41d17a023f1d8b2ed0fc0b",
+  "validation_shard_sha256": "33406a6206554cfc279c29c11f4df51528af487aa1a602b075566fc83c49dcab",
+  "training_documents_read": 33898,
+  "validation_documents_read": 76,
+  "training_token_stream_length": 10000001,
+  "validation_token_stream_length": 16385,
+  "train_sha256": "d6ace8c103cf25c36e8be88e2332887f3dab170c495b922cd3e3dd91c5d0a2e7",
+  "validation_sha256": "323b66cf2994cca2252c6fa4b4ebc3f6a8a1c0debf81ebf4085456ef287ef0a4",
+  "tokenizer_sha256": "18fa0da190f577fece7d8afff45e817add5343f5416e98859974dcbd61d5685e",
+  "vocab_size": 1024,
+  "tokenizer": "1024-token byte-level BPE trained from the first 24 parquet batches of the training shard"
+}

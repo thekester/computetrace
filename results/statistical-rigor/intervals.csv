@@ -1,0 +1,17 @@
+protocol,metric,scheme,checkpoints,blocks,estimate,ci_low,ci_high
+standard_seed_holdout,log_mae_gain,trajectory_within_size,54,9,0.25042954668658773,0.2105139715674089,0.28581577775988276
+standard_seed_holdout,log_mae_gain,trajectory_unstratified,54,9,0.25042954668658773,0.19447403441187955,0.29475252507871946
+standard_seed_holdout,log_mae_gain,seed_across_sizes,54,3,0.25042954668658773,0.19225136912537405,0.28429618280773294
+standard_seed_holdout,log_mae_gain,checkpoint_iid_diagnostic,54,54,0.25042954668658773,0.1802777377887928,0.3171105306740679
+standard_seed_holdout,within_30_gain,trajectory_within_size,54,9,0.42592592592592593,0.3333333333333333,0.5370370370370371
+standard_seed_holdout,within_30_gain,trajectory_unstratified,54,9,0.42592592592592593,0.3333333333333333,0.5370370370370371
+standard_seed_holdout,within_30_gain,seed_across_sizes,54,3,0.42592592592592593,0.3333333333333333,0.5
+standard_seed_holdout,within_30_gain,checkpoint_iid_diagnostic,54,54,0.42592592592592593,0.2777777777777778,0.5740740740740741
+standard_size_holdout,log_mae_gain,trajectory_within_size,54,9,0.3497777308987091,0.3049949057973618,0.40376391579215387
+standard_size_holdout,log_mae_gain,trajectory_unstratified,54,9,0.3497777308987091,0.24996203143496634,0.43339140246037755
+standard_size_holdout,log_mae_gain,seed_across_sizes,54,3,0.3497777308987091,0.30609447705990767,0.4312611936713677
+standard_size_holdout,log_mae_gain,checkpoint_iid_diagnostic,54,54,0.3497777308987091,0.24477924513578858,0.4524094799045298
+standard_size_holdout,within_30_gain,trajectory_within_size,54,9,0.14814814814814814,0.09259259259259259,0.2037037037037037
+standard_size_holdout,within_30_gain,trajectory_unstratified,54,9,0.14814814814814814,0.05555555555555555,0.24074074074074073
+standard_size_holdout,within_30_gain,seed_across_sizes,54,3,0.14814814814814814,0.05555555555555555,0.2222222222222222
+standard_size_holdout,within_30_gain,checkpoint_iid_diagnostic,54,54,0.14814814814814814,0.018518518518518517,0.2777777777777778

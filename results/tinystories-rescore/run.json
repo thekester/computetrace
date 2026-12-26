@@ -1,0 +1,19 @@
+{
+  "status": "EXPLORATORY",
+  "torch": "2.9.1+cpu",
+  "threads": 4,
+  "device": "cpu",
+  "dtype": "float32",
+  "targets": {
+    "full": 16384,
+    "exclude_targets": 14615,
+    "exclude_windows": 7040
+  },
+  "inputs": {
+    "results/controlled-history/features.csv": "c4125183a309bf9f53241857f2a3b0aa98db2d57d961a22d51ca43650f663aff",
+    "results/controlled-history/ground_truth.csv": "fb962c7421c5cbcd9d986a27d65840540e1faaa794dce883f497dd15795a5276",
+    "cache/controlled-data/validation.npy": "323b66cf2994cca2252c6fa4b4ebc3f6a8a1c0debf81ebf4085456ef287ef0a4",
+    "results/tinystories-overlap/spans.csv": "14d873d97f8aea4e580da9f5021793c6640692ebb3a220ce9a43c97f4bb3f5a6"
+  },
+  "seconds": 414.061
+}

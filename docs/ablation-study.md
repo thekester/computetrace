@@ -10,6 +10,8 @@ The checkpoint-weighted factor is `10^mean(abs(log10(predicted tokens / referenc
 
 ## Observed ablations
 
+These are full-panel results. In the [subsequent refitting analysis](calibration-refit.md#what-changes-with-the-source), removing 31M from both calibration and evaluation reverses the sign of the Pythia kurtosis contrast. The early transfer RMS ablation improves all four reduced-source fits, each of which still trails the median.
+
 | Protocol | Loss only | Loss + weights | Without RMS | Without kurtosis |
 |---|---:|---:|---:|---:|
 | Pythia size holdout | 4.62× | 2.73× | 3.16× | 1.79× |
@@ -46,9 +48,9 @@ The calibration-median comparator is **2.55×** on the same early transfer. None
 ## Reproduction
 
 ```powershell
-uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/v0.2 --abstention-policy max_abs_z
-uv run --offline --locked --no-sync computetrace analyze --features results/pythia-standard-seeds/features.csv --output results/v0.2/seeds --abstention-policy max_abs_z
-uv run --offline --locked --no-sync computetrace analyze --comparison-features results/pythia-standard-corpus/features.csv --protocol paired_corpus_transfer --output results/v0.2/corpus
+uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/analysis-reproduction --abstention-policy max_abs_z
+uv run --offline --locked --no-sync computetrace analyze --features results/pythia-standard-seeds/features.csv --output results/analysis-reproduction/seeds --abstention-policy max_abs_z
+uv run --offline --locked --no-sync computetrace analyze --comparison-features results/pythia-standard-corpus/features.csv --protocol paired_corpus_transfer --output results/analysis-reproduction/corpus
 ```
 
 The [independent calculation](../results/v0.2/independent_verification.json) covers the RMS and kurtosis comparisons on the committed pilot, separately from this analysis code. Reproduce it with `uv run --offline --locked --no-sync python scripts/verify_observations.py`.

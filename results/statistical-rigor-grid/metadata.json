@@ -1,0 +1,13 @@
+{
+  "classification": "retrospective_fixed_predictions",
+  "predictions": "results/v0.2/seeds/predictions.csv",
+  "predictions_sha256": "ee9d94088c57d817b4fd24ecc5582221e3276d60cd91d706a43b3a55b78f6cf1",
+  "bootstrap_replicates": 20000,
+  "python": "3.11.9",
+  "checkpoints_per_protocol": 54,
+  "trajectories_per_protocol": 9,
+  "sizes": 3,
+  "architecture_families": 1,
+  "grid_predictions": "results/checkpoint-grid/predictions.csv",
+  "grid_predictions_sha256": "d7bdeaf2f7e324737cff07cc6e63e2a371aa2eec3d2626150a1a09375107f200"
+}

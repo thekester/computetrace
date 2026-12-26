@@ -1,0 +1,28 @@
+{
+  "folds": 406,
+  "protocols_executed": [
+    "architecture_holdout",
+    "corpus_holdout",
+    "extrapolation_holdout",
+    "interpolation_holdout",
+    "matched_step_control",
+    "seed_holdout",
+    "seed_step_holdout",
+    "size_holdout"
+  ],
+  "prediction_rows": 2464,
+  "input_sha256": {
+    "results/features.csv": "edc720690012f47275c991bf2a4d0ae210750d9b7e499dd849d8d8232f1b8609",
+    "results/pythia-standard-seeds/features.csv": "b90d37e9ace96d2fa25f637d22dc43a10023c325d6c071b50f37fb1f3f2df601",
+    "results/pythia-standard-corpus/features.csv": "4db45a57dba7667477d850a81e4faf801a69c865af94e130bbb3a20b9abcd0e5"
+  },
+  "elapsed_seconds": 12.609,
+  "features": [
+    "none",
+    "loss",
+    "weights",
+    "loss+weights"
+  ],
+  "elapsed_unit": "wall seconds",
+  "numeric_threads": 1
+}

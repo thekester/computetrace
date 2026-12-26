@@ -1,0 +1,71 @@
+{
+  "status": "EXPLORATORY",
+  "archive_checks": [
+    {
+      "panel": "pilot",
+      "protocol": "pythia_size_holdout",
+      "predictions": 144,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "pilot",
+      "protocol": "datadecide_size_holdout",
+      "predictions": 138,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "pilot",
+      "protocol": "transfer_full",
+      "predictions": 138,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "pilot",
+      "protocol": "transfer_early",
+      "predictions": 138,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "standard",
+      "protocol": "seed_holdout",
+      "predictions": 216,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "standard",
+      "protocol": "seed_step_holdout",
+      "predictions": 216,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "standard",
+      "protocol": "size_holdout",
+      "predictions": 216,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "controlled",
+      "protocol": "irregular_grid_holdout",
+      "predictions": 900,
+      "max_log10_difference": 0.0
+    },
+    {
+      "panel": "controlled",
+      "protocol": "size_holdout",
+      "predictions": 900,
+      "max_log10_difference": 0.0
+    }
+  ],
+  "inputs": {
+    "results/features.csv": "edc720690012f47275c991bf2a4d0ae210750d9b7e499dd849d8d8232f1b8609",
+    "results/pythia-standard-seeds/features.csv": "b90d37e9ace96d2fa25f637d22dc43a10023c325d6c071b50f37fb1f3f2df601",
+    "results/controlled-history/features.csv": "c4125183a309bf9f53241857f2a3b0aa98db2d57d961a22d51ca43650f663aff",
+    "results/controlled-history/ground_truth.csv": "fb962c7421c5cbcd9d986a27d65840540e1faaa794dce883f497dd15795a5276",
+    "results/v0.2/predictions.csv": "040fc214232d8b438a6d73503a318979e38346fb38fc204335c515e78a876406",
+    "results/checkpoint-grid-evaluation/predictions.csv": "91390da7ce618c264178519856ff0e572aeb81bd6627244cf7c5fdce72fad9ab",
+    "results/checkpoint-grid-evaluation-irregular/predictions.csv": "4174c278b33910e80ee97cfde65ec0ff33485ac7165a79da6715f69ecbbd08dc"
+  },
+  "refit_predictions": 40830,
+  "threads": 1,
+  "seconds": 6.618
+}

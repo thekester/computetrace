@@ -1,0 +1,8 @@
+{
+  "complete_runs": 7,
+  "checkpoints": 56,
+  "collision_pairs": 240,
+  "token_ratio_min": 2.0,
+  "max_abs_z_band": 0.5,
+  "elapsed_seconds": 14.619
+}

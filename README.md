@@ -1,6 +1,14 @@
 # ComputeTrace
 
-ComputeTrace tests whether language-model checkpoints contain enough information to estimate cumulative pretraining tokens. It compares simple weight statistics with language-model loss, then measures how the estimates hold up on an unseen model size and a different training family. The study runs on a laptop CPU.
+The [trajectory-level uncertainty analysis](docs/statistical-rigor.md) reuses the released standard Pythia predictions and compares trajectory, seed-block and checkpoint resampling. The [scientific methodology](docs/research-methodology.md) covers reproducibility, benchmark selection, and leakage. The [claim register](CLAIMS.md) records the status and scope of each result.
+
+ComputeTrace tests whether language-model checkpoints contain enough information to estimate cumulative pretraining tokens. It compares simple weight statistics with language-model loss, then measures how the estimates hold up on an unseen model size and a different training family. The public pilot and the reanalysis run on a laptop CPU. The archived TinyStories cohort trained locally with GPU autocast and FP32 weights.
+
+The [audit against thirteen papers](docs/literature-audit.md) found that relabeling hidden units changed some weights-only estimates by up to 2.16× on TinyStories. Computing statistics over every matrix entry removed this instability in the audit. The change increased error on several Pythia tests. [Prediction stability and transfer figure](results/literature-audit/checks/symmetry-transfer.pdf)
+
+The [fixed calibration study](docs/fixed-calibration.md) scores all six held-out Pythia checkpoints with a single fit per schedule. It reconstructs 1,512 historical estimates and compares a monotone loss curve with the Ridge estimators. The [TinyStories overlap audit](docs/validation-overlap.md) measures exact shared passages and checks their influence on the loss-based estimates.
+
+The [calibration sensitivity study](docs/calibration-refit.md) refits Ridge after removing whole trajectories. For the same 23 DataDecide checkpoints, early transfer error ranged from 37.34× to 1,634.56× depending on which Pythia source size was removed. Dropping RMS improved each fit, though the calibration median still performed better. [Figure](results/calibration-refit/calibration-refit.pdf)
 
 ## Pilot findings
 
@@ -12,21 +20,24 @@ With early Pythia calibration, all 23 DataDecide references fell inside the trai
 
 The [follow-up analysis](docs/transfer-diagnostics.md) attributes much of the transfer error to shifted block RMS, examines the Pythia 31M kurtosis transition with exact moments, and tests robust regression, abstention, seed and corpus transfer, and three theoretical compute conventions.
 
+The checkpoint-grid audit found that on standard Pythia, loss plus weights reached ±30% on 35/54 predictions when only the seed was held out and 14/54 when the test duration was also excluded from calibration. Its matched-size control kept the test duration and reached 174/270 repeated predictions. A separate TinyStories experiment uses preassigned irregular durations and local model training. [Checkpoint-grid audit](docs/checkpoint-grid.md), [controlled training history](docs/controlled-history.md)
+
 ## Reproduce the study
 
-The immutable v0.1 baseline is [commit 908268e](https://github.com/thekester/computetrace/tree/908268e83f6e12e503c0d8228dd8e205e5101fdd). The v0.2 runbook uses the published CSVs and writes to `results/v0.2/`. It includes a comparison against the archived baseline and commands for the existing supplemental CSV panels. [v0.2 runbook](results/v0.2/README.md), [claims register](CLAIMS.md).
+The immutable v0.1 baseline is [commit 908268e](https://github.com/thekester/computetrace/tree/908268e83f6e12e503c0d8228dd8e205e5101fdd). The [v0.2 runbook](results/v0.2/README.md) records the historical commands. Use fresh output directories with the current code. The two verification scripts accept `--output` and default to `cache/baseline-reproduction` and `cache/verification-reproduction`. [Claims register](CLAIMS.md)
 
 Run the following from the repository root with Python 3.11 and [uv](https://docs.astral.sh/uv/) and the locked environment already available.
 
 ```powershell
 uv run --offline --locked --no-sync python scripts/reproduce_v01.py
-uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/v0.2 --abstention-policy max_abs_z
+uv run --offline --locked --no-sync python scripts/verify_observations.py
+uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/analysis-reproduction --abstention-policy max_abs_z
 uv run --offline --locked --no-sync pytest -q
 ```
 
 ### Regenerate checkpoint features
 
-Use a separate output directory for re-extraction. `--offline` reads the pinned weights and corpora from `cache/`. A network-enabled extraction downloads public weights and corpora. Repeating an extraction with the same settings resumes from its `work/` directory. The SLM-Tavenel option authorizes running the implementation from its pinned model revisions.
+Use a separate output directory for re-extraction. `--offline` reads the pinned weights and corpora from `cache/`. Extraction, compute accounting and transition profiling default to offline mode. Only `--allow-download` enables retrieval of missing public weights and corpora. Repeating an extraction with the same settings resumes from its `work/` directory. The SLM-Tavenel option authorizes running the implementation from its pinned model revisions.
 
 ```powershell
 uv run --offline --locked --no-sync computetrace extract --offline --output cache/reextracted
@@ -42,7 +53,7 @@ $cacheMount = "type=bind,source=$($PWD.Path)\cache,target=/study/cache"
 $resultsMount = "type=bind,source=$($PWD.Path)\results,target=/study/results"
 docker run --rm --network none --mount $cacheMount computetrace:local extract --offline --output cache/reextracted
 docker run --rm --network none --mount $cacheMount computetrace:local extract --offline --manifest configs/slm-tavenel.csv --allow-custom-code --output cache/reextracted/slm-tavenel
-docker run --rm --network none --mount $resultsMount computetrace:local analyze --personal-features results/slm-tavenel/features.csv --output results/v0.2 --abstention-policy max_abs_z
+docker run --rm --network none --mount $resultsMount computetrace:local analyze --personal-features results/slm-tavenel/features.csv --output results/docker-analysis-reproduction --abstention-policy max_abs_z
 ```
 
 ## Protocol
@@ -63,13 +74,17 @@ The study tests whether weight statistics change across training, whether they i
 - **Models and metrics.** Predict `log10(training tokens)` using the training-fold median, ordinary least squares, ridge with fixed `alpha=1`, and a random forest with fixed settings. The main comparison uses ridge with loss alone versus ridge with loss and weights. The artifact includes parameter-count and other signal ablations. Report log MAE, its multiplicative factor, MAPE, Spearman correlation, log-space R² and fraction within ±30%. Label in-range and extrapolation cases from the training-fold token ranges.
 - **Compute.** Use `6 × N × D` as a theoretical proxy, with `N` the instantiated parameter count including embeddings and counting tied weights once, and `D` the observed or inferred training-token positions. This convention can be imprecise for small models with large embedding tables. Relative compute error equals relative token error under the shared `N`. The grown 25M checkpoint uses its cumulative lineage token budget and has blank compute fields. [Chinchilla paper](https://arxiv.org/abs/2203.15556), [25M model card](https://huggingface.co/athenista/slm-tavenel-25m/blob/a34c08d1bd4b91a244f170ae26096ff059afc37a/README.md).
 
-Each public suite contributes four training trajectories. The checkpoints within a trajectory share history, and the Pythia sizes share a training data order. Cross-family transfer changes architecture, tokenizer, corpus and training regime together. The early calibration controls for extrapolation beyond the training-token range. WikiText and the Gutenberg excerpts may overlap pretraining data. The synthetic passages form a narrow distribution. Training-set membership and the accuracy of frontier-scale compute estimates are outside the study's scope.
+Each public suite contributes four training trajectories. The checkpoints within a trajectory share history, and the Pythia sizes share a training data order. Cross-family transfer changes architecture, tokenizer, corpus and training regime together. Early calibration places the DataDecide labels inside the Pythia exposure range. The observed input features can still lie well outside calibration support. WikiText and the Gutenberg excerpts may overlap pretraining data. The synthetic passages form a narrow distribution. Training-set membership and the accuracy of frontier-scale compute estimates are outside the study's scope.
 
 ## Research context
 
 ComputeTrace is an independent pilot motivated by the PRISM project on verifying declared training compute. Work on popular-text recall estimates model size using a different target and protocol. Research on training-compute thresholds describes the policy context for measurement. [PRISM project](https://prism-research.org/projects/2027a/declared-compute-verification), [popular-text study](https://arxiv.org/abs/2605.29223), [compute threshold study](https://arxiv.org/abs/2405.10799).
 
 The [research glossary](GLOSSARY.md) defines the terms used in the pilot. The [research interview notes](docs/grill-computetrace.md) track the open questions for the next study.
+
+The [literature notes for ComputeTrace](docs/compute-trace-literature.md) connect eight papers to the checkpoint labels, compute conventions, weight features and controlled follow-up experiments.
+
+The [expanded checkpoint-grid evaluation](docs/checkpoint-grid-evaluation.md) reports individual errors, paired differences and trajectory-resampled intervals. It includes a [frozen protocol for the next paired grid experiment](docs/preregistration-paired-grid.md).
 
 ## Artifacts
 

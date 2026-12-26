@@ -66,7 +66,7 @@ Within size, loss alone reaches ±30% on 12 of 54 seed holdouts. Combining loss 
 
 ## Three compute conventions
 
-The compute export keeps the reference count of token positions separate from three theoretical FLOP estimates. All use the recorded token positions `D` when the training trajectory has a fixed model size.
+The [new audit](literature-audit.md) adds a fourth convention excluding both vocabulary matrices. The archived compute export keeps the reference count of token positions separate from three theoretical FLOP estimates. All use the recorded token positions `D` when the training trajectory has a fixed model size.
 
 1. **All unique parameters.** `6ND` under the original convention.
 2. **Without input embeddings.** Subtract the learned input embedding table from `N`. A separate output head stays in the count. The shared table of a tied head counts once in the original `N`.
@@ -76,14 +76,16 @@ For a fixed checkpoint and convention, reference FLOPs and inferred FLOPs are th
 
 ## Reproduce the follow-up
 
+The optional extraction commands use local caches. Analysis below uses the archived CSVs to reproduce the original inputs.
+
 ```powershell
-uv run --locked computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/diagnostics --abstention-policy max_abs_z
-uv run --locked computetrace transition
-uv run --locked computetrace extract --manifest configs/pythia-standard-seeds.csv --output results/pythia-standard-seeds
-uv run --locked computetrace analyze --features results/pythia-standard-seeds/features.csv --output results/pythia-standard-seeds
-uv run --locked computetrace extract --manifest configs/pythia-standard-corpus.csv --output results/pythia-standard-corpus
-uv run --locked computetrace analyze --comparison-features results/pythia-standard-corpus/features.csv --protocol paired_corpus_transfer --output results/pythia-standard-corpus
-uv run --locked computetrace compute --additional-features results/slm-tavenel/features.csv --additional-features results/pythia-standard-seeds/features.csv --additional-features results/pythia-standard-corpus/features.csv
+uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output cache/repro-diagnostics --abstention-policy max_abs_z
+uv run --offline --locked --no-sync computetrace transition
+uv run --offline --locked --no-sync computetrace extract --manifest configs/pythia-standard-seeds.csv --output cache/repro-seeds-features
+uv run --offline --locked --no-sync computetrace analyze --features results/pythia-standard-seeds/features.csv --output cache/repro-seeds-analysis
+uv run --offline --locked --no-sync computetrace extract --manifest configs/pythia-standard-corpus.csv --output cache/repro-corpus-features
+uv run --offline --locked --no-sync computetrace analyze --comparison-features results/pythia-standard-corpus/features.csv --protocol paired_corpus_transfer --output cache/repro-corpus-analysis
+uv run --offline --locked --no-sync computetrace compute --additional-features results/slm-tavenel/features.csv --additional-features results/pythia-standard-seeds/features.csv --additional-features results/pythia-standard-corpus/features.csv
 ```
 
 The standard multi-seed revisions provide PyTorch weight files. They are pinned to the original EleutherAI revisions and loaded with `weights_only=True`. The other public Pythia revisions in these experiments use Safetensors. The weight cache and per-checkpoint resume state stay outside the results exports.

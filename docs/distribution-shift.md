@@ -45,7 +45,7 @@ For a constant calibration feature, the scaler uses a divisor of 1. Its exported
 
 ```powershell
 uv run --offline --locked --no-sync python scripts/verify_observations.py
-uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/v0.2 --abstention-policy max_abs_z
+uv run --offline --locked --no-sync computetrace analyze --personal-features results/slm-tavenel/features.csv --output results/analysis-reproduction --abstention-policy max_abs_z
 ```
 
 The first command independently checks the highlighted RMS and kurtosis findings from the v0.1 Git blob. The second produces the support tables, contribution rows, residuals, thresholds and figures above. [Runbook](../results/v0.2/README.md).

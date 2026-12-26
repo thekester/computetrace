@@ -1,6 +1,9 @@
 """Check four exploratory observations with a separate NumPy Ridge calculation."""
 
+import argparse
 import csv
+from pathlib import Path
+import sys
 import io
 import json
 import os
@@ -41,8 +44,10 @@ def main():
     start = time.perf_counter()
     text = subprocess.check_output(["git", "show", f"{BASELINE}:results/features.csv"], cwd=ROOT, encoding="utf-8")
     rows = list(csv.DictReader(io.StringIO(text)))
-    output = ROOT / "results" / "v0.2"
-    output.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "cache" / "verification-reproduction")
+    output = parser.parse_args().output
+    output.mkdir(parents=True, exist_ok=False)
     early = [row for row in rows if row["family"] == "pythia" and int(row["step"]) <= 3000]
     pythia = [row for row in rows if row["family"] == "pythia" and row["role"] == "primary"]
     datadecide = [row for row in rows if row["family"] == "datadecide" and row["role"] == "primary"]
@@ -66,6 +71,7 @@ def main():
     result = {
         "baseline_commit": BASELINE,
         "command": "uv run --offline --locked --no-sync python scripts/verify_observations.py",
+        "arguments": sys.argv[1:],
         "implementation": "NumPy calibration-only standardization and centered regularized normal equations, alpha=1",
         "early_transfer": {"checkpoints": len(datadecide), "full_factor": factor(transfer),
                            "without_rms_factor": factor(transfer_no_rms),

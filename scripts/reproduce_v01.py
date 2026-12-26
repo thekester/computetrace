@@ -1,5 +1,6 @@
 """Run the committed v0.1 analysis on its committed CSVs in a temporary snapshot."""
 
+import argparse
 import csv
 import hashlib
 import io
@@ -18,7 +19,7 @@ from pathlib import Path
 
 BASELINE = "908268e83f6e12e503c0d8228dd8e205e5101fdd"
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "results" / "v0.2" / "baseline"
+OUTPUT = ROOT / "cache" / "baseline-reproduction"
 TABLES = ("predictions.csv", "summary.csv", "trajectory_metrics.csv", "learning_correlations.csv")
 FIGURES = ("ablations", "layer_profiles", "learning_curves", "predictions")
 RTOL, ATOL = 1e-8, 1e-10
@@ -58,6 +59,11 @@ def compare_csv(expected, actual):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUTPUT)
+    destination = parser.parse_args().output
+    if destination.exists():
+        parser.error("Choose a new --output directory for the baseline comparison")
     start = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="computetrace-v01-") as temp:
         snapshot = Path(temp)
@@ -83,7 +89,7 @@ def main():
             relative = Path("figures") / f"{name}.png"
             figures[relative.as_posix()] = {"exact_bytes": sha256(snapshot / "results" / relative) == sha256(output / relative)}
         report_equal = (snapshot / "results/report.md").read_text(encoding="utf-8") == (output / "report.md").read_text(encoding="utf-8")
-        shutil.copytree(output, OUTPUT, dirs_exist_ok=True)
+        shutil.copytree(output, destination)
     provenance = {
         "baseline_commit": BASELINE, "command": "uv run --offline --locked --no-sync python scripts/reproduce_v01.py",
         "snapshot_subprocess": ["python", *command], "input_sha256": inputs, "thread_environment": THREAD_ENV,
@@ -92,7 +98,8 @@ def main():
         "platform": platform.platform(), "python": platform.python_version(),
         "packages": {name: version(name) for name in ("matplotlib", "numpy", "scikit-learn", "scipy")},
     }
-    (OUTPUT / "reproduction.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
+    provenance["arguments"] = sys.argv[1:]
+    (destination / "reproduction.json").write_text(json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
     print(f"Reproduced {sum(table['rows'] for table in tables.values())} rows across {len(tables)} v0.1 tables")
 
 

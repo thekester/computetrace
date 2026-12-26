@@ -1,0 +1,80 @@
+{
+  "status": "EXPLORATORY",
+  "training_stream_positions": 9998337,
+  "maximal_match_pairs": 50989,
+  "longest_match_at_least_16": 35,
+  "coverage": [
+    {
+      "minimum_tokens": 16,
+      "matched_validation_windows": 542,
+      "validation_windows": 16370,
+      "covered_targets": 1769,
+      "validation_targets": 16384
+    },
+    {
+      "minimum_tokens": 32,
+      "matched_validation_windows": 12,
+      "validation_windows": 16354,
+      "covered_targets": 167,
+      "validation_targets": 16384
+    },
+    {
+      "minimum_tokens": 64,
+      "matched_validation_windows": 0,
+      "validation_windows": 16322,
+      "covered_targets": 0,
+      "validation_targets": 16384
+    },
+    {
+      "minimum_tokens": 128,
+      "matched_validation_windows": 0,
+      "validation_windows": 16258,
+      "covered_targets": 0,
+      "validation_targets": 16384
+    }
+  ],
+  "within_story": {
+    "complete_validation_stories": 75,
+    "identical_complete_stories": 0,
+    "longest_match_at_least_16": 33,
+    "coverage": [
+      {
+        "minimum_tokens": 16,
+        "matched_validation_windows": 303,
+        "validation_windows": 16370,
+        "covered_targets": 1294,
+        "validation_targets": 16384
+      },
+      {
+        "minimum_tokens": 32,
+        "matched_validation_windows": 4,
+        "validation_windows": 16354,
+        "covered_targets": 97,
+        "validation_targets": 16384
+      },
+      {
+        "minimum_tokens": 64,
+        "matched_validation_windows": 0,
+        "validation_windows": 16322,
+        "covered_targets": 0,
+        "validation_targets": 16384
+      },
+      {
+        "minimum_tokens": 128,
+        "matched_validation_windows": 0,
+        "validation_windows": 16258,
+        "covered_targets": 0,
+        "validation_targets": 16384
+      }
+    ]
+  },
+  "inputs": {
+    "cache/controlled-data/train.npy": "d6ace8c103cf25c36e8be88e2332887f3dab170c495b922cd3e3dd91c5d0a2e7",
+    "cache/controlled-data/validation.npy": "323b66cf2994cca2252c6fa4b4ebc3f6a8a1c0debf81ebf4085456ef287ef0a4",
+    "cache/controlled-data/tokenizer.json": "18fa0da190f577fece7d8afff45e817add5343f5416e98859974dcbd61d5685e",
+    "results/controlled-history/corpus.json": "2411bb5e9945a6be14e6cdade731ea318a123c42f2378628aa1f6b167b1c41f0",
+    "results/controlled-history/ground_truth.csv": "fb962c7421c5cbcd9d986a27d65840540e1faaa794dce883f497dd15795a5276",
+    "results/controlled-history/run_summary.csv": "95a330f5245bb930d0b507367f4922341ea6d53511b7305e2974be9487e83a93"
+  },
+  "seconds": 20.409
+}

@@ -1,0 +1,6 @@
+{
+  "predictions_checked": 40830,
+  "max_absolute_log10_residual_difference": 1.1546319456101628e-14,
+  "tolerance": 1e-10,
+  "seconds": 0.79
+}

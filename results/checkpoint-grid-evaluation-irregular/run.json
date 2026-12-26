@@ -1,0 +1,27 @@
+{
+  "folds": 483,
+  "protocols_executed": [
+    "extrapolation_holdout",
+    "interpolation_holdout",
+    "irregular_grid_holdout",
+    "seed_holdout",
+    "seed_step_holdout",
+    "size_holdout"
+  ],
+  "prediction_rows": 4500,
+  "input_sha256": {
+    "results/controlled-history/features.csv": "c4125183a309bf9f53241857f2a3b0aa98db2d57d961a22d51ca43650f663aff",
+    "results/controlled-history/ground_truth.csv": "fb962c7421c5cbcd9d986a27d65840540e1faaa794dce883f497dd15795a5276"
+  },
+  "elapsed_seconds": 9.494,
+  "features": [
+    "none",
+    "loss",
+    "weights",
+    "loss+weights"
+  ],
+  "exploratory_features": [],
+  "paired_bootstrap_replicates": 20000,
+  "elapsed_unit": "wall seconds",
+  "numeric_threads": 1
+}

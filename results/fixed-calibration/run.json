@@ -1,0 +1,16 @@
+{
+  "verified_predictions": 1512,
+  "maximum_absolute_log10_difference": 1.7763568394002505e-15,
+  "status": "EXPLORATORY",
+  "prediction_rows": 7290,
+  "trajectories": 9,
+  "checkpoints": 54,
+  "schedules": 27,
+  "threads": 1,
+  "inputs": {
+    "configs/pythia-standard-seeds.csv": "87b303021837e1a06e043619d67b9f1c868e007ece9c1a7378643ae3295f731b",
+    "results/pythia-standard-seeds/features.csv": "b90d37e9ace96d2fa25f637d22dc43a10023c325d6c071b50f37fb1f3f2df601",
+    "results/checkpoint-grid-evaluation/predictions.csv": "91390da7ce618c264178519856ff0e572aeb81bd6627244cf7c5fdce72fad9ab"
+  },
+  "seconds": 5.861
+}

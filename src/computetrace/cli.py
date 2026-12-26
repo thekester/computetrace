@@ -12,7 +12,7 @@ from fnmatch import fnmatchcase
 from importlib.metadata import version
 from pathlib import Path
 
-from .study import load_manifest, read_csv, write_csv, write_json
+from .study import load_manifest, read_csv, require_fresh_output, validate_exposure, write_csv, write_json
 
 
 def extract(args) -> None:
@@ -92,9 +92,9 @@ def analyze(args) -> None:
     from .analysis import analyze_study
 
     started = time.perf_counter()
-    published = Path(__file__).resolve().parents[2] / "results"
-    if args.output.resolve() == published.resolve():
-        raise ValueError("The results root holds the published v0.1 artifacts. Use results/v0.2 or another output directory.")
+    if args.output.resolve() == (Path(__file__).resolve().parents[2] / "results").resolve():
+        raise ValueError("The results root holds the published v0.1 artifacts. Choose a fresh directory.")
+    require_fresh_output(args.output)
     rows = read_csv(args.features)
     additional = [*args.comparison_features]
     if args.personal_features:
@@ -108,6 +108,7 @@ def analyze(args) -> None:
             if main_corpora != other_corpora:
                 raise ValueError(f"The features in {path} use different evaluation corpora")
         rows.extend(read_csv(path))
+    validate_exposure(rows)
     layers_path = args.features.with_name("layer_features.csv")
     layers = read_csv(layers_path) if layers_path.is_file() else []
     with threadpool_limits(limits=1):
@@ -155,13 +156,12 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     extraction = commands.add_parser("extract", help="Extract statistics and evaluate checkpoints")
     extraction.add_argument("--manifest", type=Path, default=Path("configs/checkpoints.csv"))
-    extraction.add_argument("--output", type=Path, default=Path("results"))
+    extraction.add_argument("--output", type=Path, default=Path("cache/reextracted"))
     extraction.add_argument("--cache", type=Path, default=Path("cache"))
     extraction.add_argument("--threads", type=positive_int, default=6)
     extraction.add_argument("--wiki-bytes", type=positive_int, default=32768)
     extraction.add_argument("--select", action="append", help="Match a model name or an exact model@ref label")
     extraction.add_argument("--limit", type=positive_int)
-    extraction.add_argument("--offline", action="store_true")
     extraction.add_argument("--allow-custom-code", action="store_true")
     extraction.set_defaults(run=extract)
     analysis = commands.add_parser("analyze", help="Fit estimators and generate scientific artifacts")
@@ -169,7 +169,7 @@ def main() -> None:
     analysis.add_argument("--personal-features", type=Path)
     analysis.add_argument("--comparison-features", type=Path, action="append", default=[])
     analysis.add_argument("--protocol", action="append", help="Run only the named analysis protocol")
-    analysis.add_argument("--output", type=Path, default=Path("results/v0.2"))
+    analysis.add_argument("--output", type=Path, default=Path("cache/analysis-reproduction"))
     analysis.add_argument("--abstention-quantile", type=quantile, default=0.95)
     analysis.add_argument("--abstention-policy", choices=("none", "max_abs_z", "nearest_neighbor", "mahalanobis"),
                           default="none")
@@ -178,19 +178,23 @@ def main() -> None:
     moments = commands.add_parser("transition", help="Compare exact and sampled block-weight moments")
     moments.add_argument("--manifest", type=Path, default=Path("configs/pythia-31m-transition.csv"))
     moments.add_argument("--cache", type=Path, default=Path("cache"))
-    moments.add_argument("--output", type=Path, default=Path("results/pythia-31m-transition"))
-    moments.add_argument("--offline", action="store_true")
+    moments.add_argument("--output", type=Path, default=Path("cache/transition-reproduction"))
     moments.set_defaults(run=transition)
 
     flops = commands.add_parser("compute", help="Calculate FLOP proxies for labelled checkpoints")
     flops.add_argument("--features", type=Path, default=Path("results/features.csv"))
     flops.add_argument("--additional-features", type=Path, action="append", default=[])
     flops.add_argument("--cache", type=Path, default=Path("cache"))
-    flops.add_argument("--output", type=Path, default=Path("results"))
-    flops.add_argument("--offline", action="store_true")
+    flops.add_argument("--output", type=Path, default=Path("cache/compute-reproduction"))
     flops.set_defaults(run=compute)
 
+    for command in (extraction, moments, flops):
+        network = command.add_mutually_exclusive_group()
+        network.add_argument("--offline", action="store_true", default=True, help="Use cached files only (default)")
+        network.add_argument("--allow-download", action="store_false", dest="offline",
+                             help="Allow downloading missing public inputs, including model weights")
     args = parser.parse_args()
+    require_fresh_output(args.output, resume_work=args.command == "extract")
     args.run(args)
 
 
