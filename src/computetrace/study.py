@@ -25,6 +25,24 @@ class Checkpoint:
         return f"{self.trajectory}@{self.ref}"
 
 
+def validate_exposure(rows):
+    seen = set()
+    for row in rows:
+        step, tokens = int(row["step"]), int(row["train_tokens"])
+        key = row["family"], row["trajectory"], step
+        if key in seen:
+            raise ValueError(f"Duplicate family/trajectory/step: {key}")
+        seen.add(key)
+        if step <= 0 or tokens <= 0:
+            raise ValueError(f"Expected positive step and token counts: {key}")
+        if row["family"] in {"pythia", "pythia-standard", "pythia-standard-paired"}:
+            if tokens != 2097152 * step or row["ref"] != f"step{step}":
+                raise ValueError(f"Inconsistent Pythia reference clock: {key}")
+        if row["family"] == "controlled" and row.get("tokens_per_optimizer_step"):
+            if tokens != step * int(row["tokens_per_optimizer_step"]):
+                raise ValueError(f"Inconsistent controlled exposure: {key}")
+
+
 def load_manifest(path: Path) -> list[Checkpoint]:
     with path.open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
@@ -34,19 +52,21 @@ def load_manifest(path: Path) -> list[Checkpoint]:
     ]
     if not checkpoints:
         raise ValueError(f"Empty checkpoint manifest: {path}")
-    seen = set()
+    validate_exposure(rows)
     for checkpoint in checkpoints:
-        key = checkpoint.family, checkpoint.trajectory, checkpoint.step
-        if key in seen:
-            raise ValueError(f"Duplicate family/trajectory/step: {key}")
-        seen.add(key)
         if not re.fullmatch(r"[0-9a-f]{40}", checkpoint.revision):
             raise ValueError(f"Expected a pinned Hugging Face revision: {checkpoint.label}")
-        if checkpoint.step <= 0 or checkpoint.train_tokens <= 0:
-            raise ValueError(f"Expected positive step and token counts: {checkpoint.label}")
         if checkpoint.role not in {"primary", "early", "personal", "grown"}:
             raise ValueError(f"Unknown checkpoint role: {checkpoint.role}")
     return checkpoints
+
+
+def require_fresh_output(path: Path, *, resume_work=False):
+    """Only intermediate extraction files can be resumed. Never replace completed artifacts."""
+    if path.exists() and (not path.is_dir() or any(
+        not (resume_work and item.name == "work" and item.is_dir()) for item in path.iterdir()
+    )):
+        raise ValueError(f"Choose a fresh output directory to preserve existing files in {path}")
 
 
 @contextmanager

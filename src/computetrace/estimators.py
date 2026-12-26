@@ -7,10 +7,25 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, RobustScaler, StandardScaler
 
 ROBUST_METHODS = ("ridge_robust", "huber", "theil_sen", "bayesian_ridge", "ridge_asinh", "ridge_clipped")
+OBSERVABLES = frozenset({
+    "log10_parameters", "wiki_bits_per_byte", "validation_nll",
+    "weight_rms", "weight_layer_rms_cv", "weight_last_first_rms", "weight_near_zero",
+    "weight_skew", "weight_kurtosis", "weight_exact_near_zero", "weight_exact_skew", "weight_exact_kurtosis",
+    "weight_rms_times_sqrt_fan_in", "weight_rms_attention", "weight_rms_mlp",
+    "weight_rms_attention_qkv", "weight_rms_attention_output", "weight_rms_mlp_expansion",
+    "weight_rms_mlp_contraction", "weight_layer_q05", "weight_layer_q50", "weight_layer_q95",
+    "weight_approx_stable_rank",
+})
 
 
 def feature_matrix(rows: list[dict], names: tuple[str, ...]) -> np.ndarray:
-    return np.array([[float(row[name]) for name in names] for row in rows])
+    forbidden = set(names) - OBSERVABLES
+    if forbidden:
+        raise ValueError(f"Unapproved observable columns: {sorted(forbidden)}")
+    values = np.array([[float(row[name]) for name in names] for row in rows])
+    if not np.isfinite(values).all():
+        raise ValueError("Nonfinite observable in estimator inputs")
+    return values
 
 
 def make_estimator(method: str):

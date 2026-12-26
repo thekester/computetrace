@@ -1,6 +1,6 @@
 """Trajectory-held-out and cross-family estimates of cumulative training tokens."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +18,7 @@ WEIGHTS = (
     "weight_rms", "weight_layer_rms_cv", "weight_last_first_rms", "weight_near_zero",
     "weight_skew", "weight_kurtosis",
 )
+EXACT_WEIGHTS = WEIGHTS[:3] + ("weight_exact_near_zero", "weight_exact_skew", "weight_exact_kurtosis")
 SIGNALS = {
     "size": SIZE,
     "loss": LOSS,
@@ -67,10 +68,114 @@ class Fold:
             raise ValueError(f"Expected nonempty calibration and test sets for {self.name}")
         if train & test:
             raise ValueError(f"A training trajectory crosses calibration and test in {self.name}")
+        if self.protocol in {"size_holdout", "standard_size_holdout", "pythia_size_holdout",
+                             "datadecide_size_holdout", "standard_seed_holdout", "seed_holdout"}:
+            if any("parameters" in row for row in self.train + self.test):
+                counts = [{int(row["parameters"]) for row in split} for split in (self.train, self.test)]
+                if self.protocol.endswith("seed_holdout"):
+                    if len(counts[0] | counts[1]) != 1:
+                        raise ValueError("Same-size evaluation requires matching parameter counts")
+                elif len(counts[1]) != 1 or counts[0] & counts[1]:
+                    raise ValueError("Size holdout requires one unseen parameter count")
+        # Each public repository in these manifests represents one training history.
+        for field in ("repo", "weights_hash", "checkpoint_id", "history_id"):
+            seen = {row[field] for row in self.train if row.get(field)}
+            if any(row.get(field) in seen for row in self.test):
+                raise ValueError(f"An aliased {field} crosses calibration and test in {self.name}")
 
 
 def trajectory_id(row):
     return row.get("family"), row["trajectory"]
+
+
+@dataclass(frozen=True)
+class GridFold:
+    fold: Fold
+    comparison: str
+    control_removed_tokens: int | None = None
+    require_disjoint_steps: bool = False
+
+
+GRID_PROTOCOLS = (
+    "seed_holdout", "seed_step_holdout", "matched_step_control", "interpolation_holdout",
+    "extrapolation_holdout", "irregular_grid_holdout", "size_holdout", "corpus_holdout", "architecture_holdout",
+    "paired_shared_grid", "paired_irregular_grid",
+)
+
+
+def uses_shared_step_scale(rows):
+    """Detect when optimizer steps encode the same exposure in every trajectory."""
+    tokens_per_step = set()
+    for row in rows:
+        steps, tokens = int(row["step"]), int(row["train_tokens"])
+        if steps <= 0 or tokens <= 0 or tokens % steps:
+            return False
+        tokens_per_step.add(tokens // steps)
+    return len(tokens_per_step) == 1
+
+
+def duration_folds(base: Fold, comparison: str):
+    yield GridFold(Fold("seed_holdout", base.name, base.train, base.test), comparison)
+    shared = uses_shared_step_scale(base.train + base.test)
+    positions = defaultdict(list)
+    for row in base.train:
+        positions[int(row["train_tokens"])].append(row)
+    for target in base.test:
+        held = int(target["train_tokens"])
+        step = int(target["step"])
+        name = f"{base.name}@{target['ref']}"
+        train = [row for row in base.train if int(row["train_tokens"]) != held
+                 and (not shared or int(row["step"]) != step)]
+        if len(train) < 2:
+            continue
+        yield GridFold(Fold("seed_step_holdout", name, train, [target]), comparison, require_disjoint_steps=shared)
+        budgets = [int(row["train_tokens"]) for row in train]
+        bracketed = min(budgets) < held < max(budgets)
+        split = "interpolation_holdout" if bracketed else "extrapolation_holdout"
+        yield GridFold(Fold(split, name, train, [target]), comparison, require_disjoint_steps=shared)
+
+        removed = Counter(trajectory_id(row) for row in positions[held]) if held in positions else None
+        if not removed:
+            continue
+        for alternative, members in sorted(positions.items()):
+            if alternative == held or Counter(trajectory_id(row) for row in members) != removed:
+                continue
+            control = [row for row in base.train if int(row["train_tokens"]) != alternative]
+            control_name = f"{name}:without_{alternative}_tokens"
+            yield GridFold(Fold("matched_step_control", control_name, control, [target]), comparison, alternative)
+
+
+def make_grid_folds(rows: list[dict]):
+    for fold in make_folds(rows):
+        if fold.protocol == "standard_seed_holdout":
+            yield from duration_folds(fold, "standard_pythia_same_size")
+        if fold.protocol in {"pythia_size_holdout", "datadecide_size_holdout", "standard_size_holdout"}:
+            yield GridFold(Fold("size_holdout", fold.name, fold.train, fold.test), fold.protocol)
+        if fold.protocol == "paired_corpus_transfer":
+            yield GridFold(Fold("corpus_holdout", fold.name, fold.train, fold.test), "matched_pythia_size_and_seed")
+        if fold.protocol == "transfer_full":
+            yield GridFold(Fold("architecture_holdout", "gpt-neox_to_olmo", fold.train, fold.test), "gpt-neox_to_olmo")
+            yield GridFold(Fold("architecture_holdout", "olmo_to_gpt-neox", fold.test, fold.train), "olmo_to_gpt-neox")
+
+    controlled = defaultdict(list)
+    for row in rows:
+        if row["family"] == "controlled" and row["role"] == "primary":
+            controlled[row["size"]].append(row)
+    for size, members in sorted(controlled.items()):
+        trajectories = sorted({row["trajectory"] for row in members})
+        # A disjoint irregular grid presents unseen durations even before any calibration exclusions.
+        irregular = len({int(row["train_tokens"]) for row in members}) == len(members)
+        if len(trajectories) >= 2:
+            for name in trajectories:
+                train = [row for row in members if row["trajectory"] != name]
+                test = [row for row in members if row["trajectory"] == name]
+                yield from duration_folds(Fold("seed_holdout", name, train, test), "controlled_same_size")
+                if irregular:
+                    yield GridFold(Fold("irregular_grid_holdout", name, train, test), "controlled_same_size",
+                                   require_disjoint_steps=uses_shared_step_scale(train + test))
+        if len(controlled) >= 2:
+            train = [row for other, group in controlled.items() if other != size for row in group]
+            yield GridFold(Fold("size_holdout", size, train, members), "controlled_size")
 
 
 def make_folds(rows: list[dict]):
@@ -134,14 +239,14 @@ def estimate(fold: Fold, method: str, feature_set: str) -> np.ndarray:
     return np.array([from_log10(log) for log in logs], dtype=float)
 
 
-def fit_predict(fold: Fold, method: str, feature_set: str, diagnostics=None):
+def fit_predict(fold: Fold, method: str, feature_set: str, diagnostics=None, feature_panels=None):
     tokens = [int(row["train_tokens"]) for row in fold.train]
     if min(tokens) <= 0:
         raise ValueError(f"Nonpositive calibration token count in {fold.name}")
     log_tokens = np.log10(tokens)
     if method == "median":
         return np.full(len(fold.test), np.median(log_tokens)), None
-    names = SIGNALS[feature_set]
+    names = (SIGNALS if feature_panels is None else feature_panels)[feature_set]
     if not names:
         return np.full(len(fold.test), log_tokens.mean()), None
     train, test = feature_matrix(fold.train, names), feature_matrix(fold.test, names)
@@ -157,14 +262,15 @@ def fit_predict(fold: Fold, method: str, feature_set: str, diagnostics=None):
     return log_predictions, uncertainty
 
 
-def predictions_for(fold: Fold, diagnostics=None):
+def predictions_for(fold: Fold, diagnostics=None, variants=None, feature_panels=None):
     train_tokens = [int(row["train_tokens"]) for row in fold.train]
     lower, upper = min(train_tokens), max(train_tokens)
-    variants = [("median", "none"), *(("ridge", name) for name in SIGNALS)]
-    variants.extend((method, name) for method in ("linear", "random_forest", *ROBUST_METHODS)
-                    for name in ("loss", "loss+weights"))
+    if variants is None:
+        variants = [("median", "none"), *(("ridge", name) for name in SIGNALS)]
+        variants.extend((method, name) for method in ("linear", "random_forest", *ROBUST_METHODS)
+                        for name in ("loss", "loss+weights"))
     for method, name in variants:
-        logs, uncertainty = fit_predict(fold, method, name, diagnostics)
+        logs, uncertainty = fit_predict(fold, method, name, diagnostics, feature_panels)
         for i, row in enumerate(fold.test):
             log_prediction = float(logs[i])
             value = from_log10(log_prediction)

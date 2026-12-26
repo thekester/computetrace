@@ -1,4 +1,4 @@
-"""Three theoretical FLOP conventions for fixed-size training trajectories."""
+"""Theoretical FLOP conventions for fixed-size training trajectories."""
 
 import json
 import math
@@ -40,8 +40,14 @@ def flop_conventions(parameters, tokens, arch):
     dense = 6 * (arch["block_projection_parameters"] + arch["output_head_parameters"])
     attention = 6 * arch["hidden_size"] * arch["blocks"] * (arch["context_length"] + 1)
     non_embedding = parameters - arch["input_embedding_parameters"]
+    # A tied output projection executes, but its parameters have already been subtracted.
+    without_vocab = non_embedding - (0 if arch["tied_head"] else arch["output_head_parameters"])
+    if without_vocab < 0:
+        raise ValueError("Vocabulary parameters exceed the model parameter count")
     return {
         "parameters_without_input_embeddings": non_embedding,
+        "parameters_without_vocabulary": without_vocab,
+        "flops_6nd_without_vocabulary": 6 * without_vocab * tokens if tokens is not None else None,
         "projection_flops_per_token": dense, "attention_flops_per_token": attention,
         "flops_6nd_all": 6 * parameters * tokens if tokens is not None else None,
         "flops_6nd_without_input_embeddings": 6 * non_embedding * tokens if tokens is not None else None,

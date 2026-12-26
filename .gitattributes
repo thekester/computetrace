@@ -1,0 +1,6 @@
+# Preserve byte-level reproducibility of protocols, tables and trainer source.
+*.json text eol=lf
+*.csv text eol=lf
+*.py text eol=lf
+*.pdf binary
+*.png binary
