@@ -1,0 +1,39 @@
+{
+  "features_sha256": "0fe2f8979eb848dad52445b21fecc93a4b5d3b77723011ae465b434274b810c1",
+  "platform": "Windows-10-10.0.26300-SP0",
+  "python": "3.11.9",
+  "packages": {
+    "ai2-olmo": "0.6.0",
+    "huggingface-hub": "0.36.2",
+    "numpy": "1.26.4",
+    "safetensors": "0.8.0",
+    "torch": "2.9.1+cpu",
+    "transformers": "4.57.6"
+  },
+  "inference_dtype": "float32",
+  "threads": 6,
+  "corpora": [
+    {
+      "name": "wiki",
+      "source": "Salesforce/wikitext@b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-2-raw-v1/test-00000-of-00001.parquet",
+      "utf8_bytes": 32768,
+      "documents": 1,
+      "sha256": "ad6f60e5099a7f86427f74fc08d8d72f6e18001a3038152919aa35e4d299897b"
+    },
+    {
+      "name": "synthetic",
+      "source": "ComputeTrace inventory templates, seed 2271",
+      "utf8_bytes": 16514,
+      "documents": 100,
+      "sha256": "dd3cf8edee9cb84c17fab0faa85d1018211a225d48bd59337f170a818308b394"
+    },
+    {
+      "name": "gutenberg",
+      "source": "https://www.gutenberg.org/cache/epub/1342/pg1342.txt sha256=db9ada266958b1876bb95abedc2e9531813daafcb2ff9c6cf1218d1bfe856883",
+      "utf8_bytes": 18220,
+      "documents": 100,
+      "sha256": "b50cb668b390a1162a874cc679a1992896650aff051f95470267003bcfb96c37"
+    }
+  ],
+  "checkpoints": 67
+}

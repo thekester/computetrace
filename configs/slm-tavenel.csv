@@ -1,0 +1,5 @@
+family,trajectory,repo,ref,step,train_tokens,role,revision
+slm-tavenel,slm-tavenel-1m,athenista/slm-tavenel-1m,release,488,15990784,personal,23c1e8a371b461c807f22cc7d5349ca4f4b0e068
+slm-tavenel,slm-tavenel-10m,athenista/slm-tavenel-10m,release,15000,491520000,personal,81165901ea45f9d882862b7297422e0560e60687
+slm-tavenel,slm-tavenel-25m,athenista/slm-tavenel-25m,release,15000,983040000,grown,a34c08d1bd4b91a244f170ae26096ff059afc37a
+slm-tavenel,slm-tavenel-124m,athenista/slm-tavenel-124m,release,15000,983040000,personal,a4ccf8189c738eab28ab5d78990974e98930b9a7
