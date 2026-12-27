@@ -1,0 +1,254 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[letterpaper,textwidth=5.55in,textheight=9in,centering,footskip=25pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\IfFileExists{t1utm.fd}{\renewcommand{\rmdefault}{utm}}{\renewcommand{\rmdefault}{ptm}}
+\usepackage{amsmath,booktabs,graphicx,microtype,xcolor}
+\definecolor{link}{HTML}{204E83}
+\usepackage[colorlinks=true,linkcolor=link,citecolor=link,urlcolor=link]{hyperref}
+\hypersetup{pdftitle={Training Token Estimates from Weights Depend on the Calibration Window},
+ pdfauthor={Théophile Avenel},pdfsubject={ComputeTrace. Exploratory study of TinyStories decoders}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt minus .5pt}
+\linespread{1.085}
+\setlength{\emergencystretch}{1em}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{0pt}{10pt plus 2pt minus 1pt}{3pt}{\large\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{0pt}{7pt plus 1pt}{2pt}{\normalsize\bfseries}}
+\makeatother
+\newcommand{\plot}[3]{\par\begingroup\centering\includegraphics[width=\linewidth]{figures/#1.pdf}\par
+\endgroup\refstepcounter{figure}\label{fig:#1}{\small\textbf{Figure~\thefigure. #2} #3\par}}
+\newcommand{\tabtitle}[3]{\par\refstepcounter{table}\label{tab:#1}{\small\textbf{Table~\thetable. #2} #3\par}}
+\newcommand{\source}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+\newcommand{\repo}{\href{https://github.com/thekester/computetrace/tree/v0.4.0}{github.com/thekester/computetrace}}
+\newcommand{\datafile}[2]{\href{https://github.com/thekester/computetrace/blob/v0.4.0/results/#1}{#2}}
+\begin{document}
+\thispagestyle{empty}
+\hrule height 3pt
+\vspace{10pt}
+{\centering\fontsize{17.3}{19.5}\selectfont\bfseries
+Training Token Estimates from Weights\\
+Depend on the Calibration Window\par}
+\vspace{8pt}\hrule height .9pt
+\vspace{9pt}
+{\centering\textbf{Théophile Avenel}\\
+\small ComputeTrace \quad \repo\par}
+\vspace{6pt}
+{\centering\large\bfseries Abstract\par}
+\begin{list}{}{\setlength{\leftmargin}{.43in}\setlength{\rightmargin}{.43in}\setlength{\topsep}{2pt}}
+\item[]\noindent
+% temporal-generalization/summary.csv, diagnostic, ridge, weights
+How much training has a language model seen? A regression on weight statistics can give very different answers for the same checkpoint depending on which training stages appear in its calibration set. We train small decoders on TinyStories and hold out entire runs. With only early snapshots for calibration, the geometric error factor on 47 later checkpoints is 5.38. Moving the calibration window forward at fixed sample count reduces it to 1.18. Validation loss alone extrapolates better than weight statistics, although it consistently underestimates exposure in the early fit. A second experiment holds training budgets fixed and changes how often the data repeat. The estimated effect of five passes reverses when we change the validation text. Both sources of uncertainty arise within a single decoder family and corpus.
+\end{list}
+\section{Introduction}
+% temporal-generalization/predictions.csv, e3c5fd70c0bfd9c45092
+Consider a model saved after 5.71 million training tokens. A researcher has access to its weights and a collection of similar models with known histories. With one selection of reference models, a regression estimates 25.74 million tokens. With another selection of the same size, it estimates 6.67 million. The target model has stayed exactly the same. What changed was the age of the reference checkpoints.
+
+\plot{schedule}{Changing the calibration window at fixed count.}{One reference run supplies twelve checkpoints to each fit. Black ticks mark the nine shared observations. Orange triangles mark the three removed from the early fit and blue triangles the three added to form the shifted fit. The diamonds are the same three tests from a separate run.}
+
+The distinction matters for anyone using a bank of saved models to reconstruct a missing training log. Holding out a run tests transfer to a different initialization. If other runs span the target's training stage, even an unseen duration may lie close to a labelled example. Extrapolating beyond every labelled duration asks more of the estimator.
+
+\vfill
+{\small\itshape Research preprint, December 2026. Exploratory analyses of completed experiments.\par}
+\clearpage
+
+\section{What can a snapshot reveal?}
+A training token position is one next-token target presented to the optimizer. Ten passes over a million positions count as ten million presentations. The number of positions in the source prefix remains one million. A training trajectory is the sequence of checkpoints from a single run. A calibration set contains checkpoints whose presentation counts are known. The target trajectory contributes no observations to the fit.
+
+\textbf{From weights to training history.}
+Unterthiner et al.~\cite{unterthiner} predict network accuracy using summaries of trained weights. Work on model zoos studies populations of networks with shared architectures and distinct training histories~\cite{zoos}. Here the unknown quantity is cumulative exposure. A statistic can predict accuracy and still give an ambiguous training count if different histories reach similar performance. Furthermore, hidden-unit permutations can preserve the network function while moving individual matrix entries~\cite{zhou}. We therefore test whether measuring the full matrices changes the result.
+
+\textbf{From loss to exposure.}
+Scaling studies relate model size, data and training loss~\cite{kaplan,hoffmann}. Our inverse problem takes a measured loss as input and asks how many targets a model saw. Small changes in loss can imply large changes in inferred duration when the learning curve flattens. Data reuse introduces another ambiguity. Effective data in a model of diminishing returns~\cite{muennighoff} can change at a fixed presentation count. Section~\ref{sec:validation} measures this distinction directly by changing the training prefix while holding the number of optimizer updates constant.
+
+\section{Models and evaluation}
+\subsection{Controlled trajectories}
+% controlled-history/run_summary.csv, corpus.json and configs/controlled-history.json
+We use TinyStories~\cite{eldan}, a corpus of synthetic short stories. Following the practice of recording intermediate states in model suites such as Pythia~\cite{biderman}, we save a sequence of checkpoints and retain the actual update count for each. The same byte-level tokenizer with 1,024 entries encodes every run. The training order and validation prefix are shared. Table~\ref{tab:models} gives the three architectures.
+
+\tabtitle{models}{One training schedule at three sizes.}{Each size uses the same five seed labels. The final column counts checkpoints strictly after step 1,000.}
+{\centering\small\renewcommand{\arraystretch}{1.1}
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Size & Parameters & Width & Blocks & Saved & Later tests\\
+\midrule
+1M & 936,192 & 128 & 4 & 75 & 16\\
+5M & 5,020,160 & 256 & 6 & 75 & 15\\
+10M & 10,209,920 & 320 & 8 & 75 & 16\\
+\bottomrule
+\end{tabular*}\par}
+Each causal decoder ties its input and output embeddings and uses learned positions, LayerNorm and GELU. AdamW uses a constant learning rate of $3\times10^{-4}$, weight decay of $0.01$ and gradient norm clipping at one. A batch contains 32 sequences of 128 targets. After $t$ updates the recorded count is $D=4{,}096t$. Each run completes 2,441 updates. The last saved checkpoint can precede the final update.
+
+Before training we drew fifteen irregular checkpoint steps per run from log-spaced intervals. Within a size, no two seeds share an exact saved step. We vary initialization and checkpoint timing together. The design supports comparisons conditional on one data order. It does not sample the range of corpora or optimizer settings that a model of unknown origin could have used.
+
+\clearpage
+\subsection{Predictors and scores}
+% src/computetrace/features.py, temporal_generalization.py, estimators.py
+We evaluate three inputs. \emph{Loss} is mean negative log likelihood (NLL) on 16,384 fixed validation targets. \emph{Weights} contains six summaries of two-dimensional decoder block matrices. These are mean root mean square (RMS), the coefficient of variation across layer RMS values, the last-to-first layer RMS ratio, the fraction of entries with magnitude below $10^{-4}$, skewness and excess kurtosis. The final three use at most 8,192 entries per matrix. \emph{Combined} concatenates loss and weights.
+
+For each calibration set $\mathcal C$ we center and scale each input coordinate using only that set. We fit a ridge regression to log presentation count with an unpenalized intercept,
+\begin{equation}
+ (\hat b,\hat w)=\arg\min_{b,w}\sum_{i\in\mathcal C}
+ \bigl(\log_{10}D_i-b-w^\top z_i\bigr)^2+\lVert w\rVert_2^2 .
+\end{equation}
+The standardized features $z_i$ exclude step, seed, file name, training loss and timestamps. The evaluator joins the reference counts by an opaque identifier. For a held-out checkpoint the estimate is $\hat D_i=10^{\hat b+\hat w^\top z_i}$. We leave predictions unconstrained to expose large extrapolation errors.
+
+Two scores capture different uses. A \emph{hit} places the ratio $r_i=\hat D_i/D_i$ in $[0.70,1.30]$. The geometric error factor $F$ measures the typical multiplicative discrepancy over $n$ predictions,
+\begin{equation}
+ F=10^{\,n^{-1}\sum_{i=1}^{n}|\log_{10} r_i|}.
+\end{equation}
+A twofold underestimate and a twofold overestimate contribute equally to $F$. Hit counts give equal credit throughout the tolerance band and give no further penalty for a very large miss. We report both because a user screening checkpoints by a fixed tolerance may prefer a different estimator from a user minimizing average log error.
+
+\subsection{Which checkpoints enter the fit?}
+% controlled-history/grid/summary.csv, temporal-planning/nearest.csv
+With one trajectory held out, the four other runs of the same size supply 60 labelled observations. Across the 225 tests, 219 durations fall inside their calibration range and 196 have a reference within 5\% of the target count. Under this split, loss alone and the combined estimator each record 225 hits. Their error factors are 1.11 and 1.06, respectively. Weights alone yield 94 hits and a factor of 1.49. This split mostly measures interpolation at unseen durations.
+
+% temporal-generalization/membership.csv, folds.csv
+We then restrict the test set to the 47 saved checkpoints after step 1,000. Each target has three fits. The \emph{early} fit uses all observations up to and including step 1,000 in each of the four source runs. If a source supplies $k$ observations, the \emph{shifted} fit takes its last $k$ instead. The \emph{full} fit takes all 15 from each source. We refit both the scaler and the regression for each selection. Figure~\ref{fig:schedule} shows one source in the opening example.
+
+Across the fifteen folds the two matched selections share either 34 of 47 or 36 of 48 observations. Moving the window swaps only twelve or thirteen rows per fold. Many observations in the shifted fit are still early. Its defining advantage is access to later examples from other runs. This is feasible for a retrospective audit with a sufficiently broad archive. It would require information unavailable to a forecaster who possesses only early snapshots.
+
+\clearpage
+\section{Later calibration examples change the estimate}
+% temporal-generalization/summary.csv, predictions.csv
+On the same 47 tests, the weights-only estimator hits the tolerance band three times with early calibration and 43 times with shifted calibration (Table~\ref{tab:ridge}). The corresponding geometric error factor falls from 5.38 to 1.18. Even the full set of 60 calibration observations yields fewer hits than the shifted selection. Adding more examples can change which part of training a linear fit represents well.
+
+\tabtitle{ridge}{The same tests under three calibration schedules.}{Each cell reports hits out of 47 and the geometric error factor. Early and shifted fits have identical counts within each source run.}
+{\centering\small\renewcommand{\arraystretch}{1.13}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+&\multicolumn{2}{c}{Early}&\multicolumn{2}{c}{Shifted}&\multicolumn{2}{c}{Full}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Inputs & Hits & $F$ & Hits & $F$ & Hits & $F$\\
+\midrule
+Loss &40&1.28&47&1.07&47&1.13\\
+Weights &3&5.38&43&1.18&32&1.29\\
+Combined &30&1.27&47&1.07&47&1.07\\
+\bottomrule
+\end{tabular*}\par}
+
+\plot{errors}{The direction of extrapolation error changes with model size.}{Each marker represents one weights-only prediction. A ratio of one is exact. The shaded band spans 0.70 to 1.30 on a common logarithmic scale. The smallest models account for the largest overestimates.}
+
+\textbf{The sign matters.}
+Early calibration overestimates all 16 counts at 1M and all 15 at 5M. It underestimates 13 of 16 at 10M. Error factors are 9.29, 4.16 and 3.98 in increasing size order. A single correction that reduces all estimates would move most 10M predictions in the wrong direction. Figure~\ref{fig:errors} also explains why an average signed error can conceal large discrepancies.
+
+% temporal-generalization/paired.csv, seed_deletions.csv
+\textbf{Does adding weights improve on loss?}
+Early loss alone underestimates all 47 counts, yet 40 are within tolerance. The combined estimator improves the geometric factor slightly and loses ten hits. Averaging the paired reduction in absolute log error equally across trajectories gives $0.002$ with a 95\% interval of $[-0.019,0.021]$. The change in hit rate is $-21.7$ percentage points $[-32.8,-11.1]$. Omitting one seed label across all sizes and refitting reverses the small checkpoint-weighted advantage in absolute log error in each of the five deletions. The retained target population changes as well.
+
+\clearpage
+\section{How far does the result extend?}
+\subsection{Changing the cutoff and the estimator}
+% temporal-generalization/summary.csv, forward20 to forward80
+The step-1,000 split is a retrospective diagnostic. We also cut training at four fractions of the planned budget. Each early fit predicts all later snapshots of the held-out run. A second fit uses the same count from each source, taking evenly spaced ranks over its full checkpoint sequence, including both endpoints. These windows overlap. The tests remaining at 80\% are a subset of those at 20\%.
+
+\tabtitle{origins}{Weights extrapolate poorly from the first fifth of training.}{Values are geometric error factors. Only the final column uses reference checkpoints spread across training. Test counts vary because checkpoint timing is irregular.}
+{\centering\small\renewcommand{\arraystretch}{1.10}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+\toprule
+Cutoff & Tests & Loss & Weights & Combined & Spread weights\\
+\midrule
+20\% & 87 & 1.46 & 1,045.87 & 5.80 & 1.35\\
+40\% & 50 & 1.29 & 4.87 & 1.29 & 1.30\\
+60\% & 26 & 1.23 & 2.27 & 1.16 & 1.32\\
+80\% & 11 & 1.20 & 1.79 & 1.10 & 1.48\\
+\bottomrule
+\end{tabular*}\par}
+
+The extreme factor in Table~\ref{tab:origins} comes from unconstrained predictions far outside the fitted range. At the 20\% cutoff every trajectory has a weights-only error factor above ten. The effect survives substantial trimming of the distribution. As the cutoff moves forward, calibration support expands and the target population shrinks. The table cannot assign the improvement to either change alone.
+
+% temporal-generalization/summary.csv, diagnostic restricted
+\tabtitle{baselines}{The preferred estimator depends on the score.}{All methods below predict all 47 later checkpoints using the early calibration rows. Bayesian ridge uses standardized features. Robust scaling uses medians and interquartile ranges.}
+{\centering\small\renewcommand{\arraystretch}{1.08}
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+\toprule
+Estimator & Inputs & Hits & $F$\\
+\midrule
+Median log count & None & 0 & 7.88\\
+Decreasing isotonic regression & Loss & 14 & 1.67\\
+Inverted power law & Loss & 25 & 1.37\\
+Log--log linear regression & Loss & 31 & 1.22\\
+Robustly scaled ridge & Combined & 22 & 1.47\\
+Bayesian ridge & Combined & 35 & 1.19\\
+Bayesian ridge & Loss & 42 & 1.23\\
+\bottomrule
+\end{tabular*}\par}
+Bayesian ridge on loss gives the most hits among the early fits. The combined Bayesian model has a smaller error factor. The same test cases motivated these comparisons, so selecting a winner would require another evaluation. The power-law comparison in Table~\ref{tab:baselines} fits a local curve to each fold. We do not import a published exponent or claim a ranking across model families.
+
+\subsection{Does measurement noise explain the gap?}
+% temporal-representation/summary.csv
+Recomputing near-zero fraction, skewness and kurtosis over every matrix entry increases early weights-only hits from three to five. The factor falls from 5.38 to 5.00. In both versions 13 of 15 trajectory factors exceed two. Following the robust summaries discussed by Agarwal et al.~\cite{agarwal}, we average absolute log error over the middle half of the trajectory distribution, allowing fractional weight at the boundaries. The resulting factors are 5.77 and 4.40. Neither entry sampling nor a few extreme runs suffice to explain the gap.
+
+\clearpage
+
+\section{A fixed budget can look different on different text}\label{sec:validation}
+% repetition-data, repetition-extension-data, repetition-validation
+Validation loss is a useful reference in the temporal tests. How stable is that reference when models see different portions of the corpus? We trained 20 additional 1M decoders. Within each of five initializations we made one, two, five or ten passes over nested training prefixes. Each run saw $D=9{,}994{,}240$ targets in 2,440 steps. With $k$ passes it consumed $D/k$ source positions in a fixed order, without reshuffling or resetting the optimizer.
+
+The original six runs covered one and ten passes for three seeds. The extension added both intermediate conditions and all four conditions for two further seeds. At the endpoint we use the 75 historical 1M checkpoints for calibration. The latest of these is at step 2,287. The new endpoints require modest extrapolation even on the single-pass condition.
+
+\plot{validation}{The five-pass comparison reverses on the pooled additional text.}{Each point compares five passes with one at the same actual budget. The left panel shows arithmetic mean loss differences and the right panel geometric mean changes in combined estimates. Lines span the five seed values. The pooled row uses blocks 1--4 only.}
+
+% repetition-validation/summary.csv and losses.csv
+We first scored the original validation block again on CPU in full precision. Losses differed from archived values by at most 0.000255 nats per target across all 95 checkpoints. Four further blocks of 16,384 targets start at successive story boundaries after the preceding sample. For each block we measure every model on the same text and refit the regression on the historical models only. For pooled estimates we average loss by target count before fitting.
+
+On the original block the five-pass models have lower loss by 0.0623 nats and the combined estimator assigns them 5.6\% more training. On the additional 65,536 targets their loss is higher by 0.0246 nats and their estimated count falls 3.7\%. All five initializations change direction. Figure~\ref{fig:validation} shows how much the blocks differ. Dropping block 3 from the additional sample changes the mean loss difference to $-0.0050$ nats. The pooled direction itself is sensitive to the sample.
+
+Removing contexts that overlap training leaves 29,184 additional targets. The five-pass estimate falls 6.0\% relative to one pass on this subset. The same filter leaves 7,040 original targets, where the estimate still rises 7.1\%. Filtering changes the composition of the text considerably. It does not resolve the disagreement between samples.
+
+\clearpage
+\section{Implications for reconstructing training history}
+\textbf{What can be checked before interpreting an estimate?}
+A researcher with an archive can use the observed durations as stand-ins for missing training logs. First withhold complete runs. Then remove all calibration examples beyond a cutoff and keep the later tests fixed. Report both the original and restricted results. An accurate full-range fit accompanied by large early errors is evidence that the estimate relies on having reference checkpoints near the relevant training stage.
+
+In the opening example, the researcher would see the two estimates disagree before learning the true count. Taking their average would hide the sensitivity. A more informative report would state the calibration ranges and both estimates. Disagreement can reveal dependence on the archive, although agreement alone cannot establish that either estimate is accurate. The true position of an unknown checkpoint relative to the calibration range may itself be unknown.
+
+A similar check applies to loss. Fix the model pair, repeat scoring on separate text samples and recalibrate both sides consistently. Report the raw loss differences alongside the estimated counts. In our experiment the raw differences already change sign before fitting the regression. A regression artifact alone therefore cannot account for the reversal. A change in the calibration slope can still affect its size.
+
+\textbf{What remains unidentified?}
+Changing a training prefix alters which stories are available, their repetition frequency and the final examples seen by the model. We cannot identify which of these changes drives the differences. The relative ordering also depends on the number of passes. On the four additional blocks the combined ratios for two, five and ten passes are 0.930, 0.963 and 0.814. The number of distinct source positions decreases monotonically. The estimates do not follow that ordering.
+
+\subsection{Uncertainty and scope}
+% temporal-generalization/paired.csv, run.json
+We preserve the grouping of related observations in the splits and interval estimates~\cite{leakage,bouthillier}. For each paired comparison we average within a held-out trajectory, then give each trajectory equal weight. We form percentile intervals from 20,000 draws of whole trajectories with replacement within each size. For the weights-only comparison, shifting calibration reduces mean absolute $\log_{10}$ error by 0.670, with a 95\% interval of $[0.531,0.806]$.
+
+These intervals condition on fitted predictions. They omit uncertainty from refitting, overlapping calibration folds, the reuse of seed labels across sizes and the shared text order. We make no adjustment for the exploratory comparisons. Multiple checkpoints of a model provide a view of its trajectory. They are dependent observations. Likewise, scoring the same weights on four more validation blocks adds information about text sensitivity while keeping the number of training runs fixed.
+
+All results concern one synthetic corpus, one tokenizer, one optimizer recipe and decoders with at most 10.21 million parameters. We know the architecture and choose calibration examples of matching size. Inferring the history of a model trained in several stages, fine-tuned, or initialized from a larger network would require a definition of inherited exposure and additional evidence.
+
+\section{Conclusion}
+The strongest predictor depends on the reference data available to the investigator. Weight statistics recover many more later counts when the calibration archive includes later snapshots from other runs. Loss is more useful under early calibration, but its comparison of repeated and unrepeated data can reverse across validation samples. A useful evaluation should vary both the training stages available for calibration and the text used to measure loss.
+
+\clearpage
+\section*{Reproduction notes}
+\textbf{Evidence and timing.}
+The temporal analysis reuses completed runs. The validation follow-up was designed after observing the five-pass increase. Separate prospective experiments do not contribute observations to these estimates. The versioned research archive at \repo{} contains the analysis code, input digests and tabular measurements. The links below identify the files used for each comparison. Replaying a fit from a table does not require the private cache of model snapshots.
+
+\textbf{Temporal analysis.}
+The \datafile{temporal-generalization/membership.csv}{fold membership} and \datafile{temporal-generalization/predictions.csv}{individual estimates} reproduce Figures~\ref{fig:schedule} and~\ref{fig:errors}. Tables~\ref{tab:ridge}--\ref{tab:baselines} use the \datafile{temporal-generalization/summary.csv}{score table}. The \datafile{temporal-generalization/paired.csv}{paired intervals} use seed 433. The \datafile{temporal-representation/summary.csv}{all-entry analysis} changes only the three sampled statistics. The original measurements exclude embeddings, biases and normalization vectors. We average matrix summaries with equal weight per matrix. For the layer statistics we first average within each block.
+
+\textbf{Inversion and coverage.}
+For each calibration fold we fit $L(D)=c+B(D/s)^{-\alpha}$ by least squares on loss, with $s$ the minimum observed calibration count and nonnegative amplitude. For a test loss $\ell>c$ the implied count is $s[B/(\ell-c)]^{1/\alpha}$. Both the unrestricted floor and the floor constrained to $[0,\min L]$ give 25 early hits. In the shifted fit the unrestricted model returns only 35 of 47 estimates after numerical checks. The \datafile{temporal-generalization/fits.csv}{fit records} retain failures. Tables~\ref{tab:ridge}--\ref{tab:baselines} compare methods with complete coverage in the displayed conditions.
+
+\textbf{Overlap filtering.}
+Figure~\ref{fig:validation} uses the \datafile{repetition-validation/pairs.csv}{within-seed comparisons}. The \datafile{repetition-validation/losses.csv}{475 measurements} give offsets and retained counts. We search every repeated stream, including its joins, and the consumed historical training prefix for exact matches of at least 16 consecutive token IDs. We discard any 128-target context whose inputs or targets intersect a match. The same mask applies to all models. Near-duplicates can remain.
+
+\begingroup\small\raggedright
+\begin{thebibliography}{11}
+\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+\bibitem{unterthiner} T. Unterthiner, D. Keysers, S. Gelly, O. Bousquet, and I. Tolstikhin. Predicting Neural Network Accuracy from Weights. \source{2002.11448v4}.
+\bibitem{zoos} K. Schürholt, D. Taskiran, B. Knyazev, X. Giró-i-Nieto, and D. Borth. Model Zoos: A Dataset of Diverse Populations of Neural Network Models. \source{2209.14764v1}.
+\bibitem{zhou} A. Zhou et al. Neural Functional Transformers. \source{2305.13546v1}.
+\bibitem{kaplan} J. Kaplan et al. Scaling Laws for Neural Language Models. \source{2001.08361v1}.
+\bibitem{hoffmann} J. Hoffmann et al. Training Compute-Optimal Large Language Models. \source{2203.15556v1}.
+\bibitem{muennighoff} N. Muennighoff et al. Scaling Data-Constrained Language Models. \source{2305.16264v5}.
+\bibitem{eldan} R. Eldan and Y. Li. TinyStories: How Small Can Language Models Be and Still Speak Coherent English? \source{2305.07759v2}.
+\bibitem{biderman} S. Biderman et al. Pythia: A Suite for Analyzing Large Language Models Across Training and Scaling. \source{2304.01373v2}.
+\bibitem{agarwal} R. Agarwal et al. Deep Reinforcement Learning at the Edge of the Statistical Precipice. \source{2108.13264v4}.
+\bibitem{leakage} S. Kapoor and A. Narayanan. Leakage and the Reproducibility Crisis in ML-based Science. \source{2207.07048v1}.
+\bibitem{bouthillier} X. Bouthillier et al. Accounting for Variance in Machine Learning Benchmarks. \source{2103.03098v1}.
+\end{thebibliography}
+\endgroup
+\end{document}

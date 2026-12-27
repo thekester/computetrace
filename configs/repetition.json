@@ -1,0 +1,162 @@
+{
+  "status": "prospective_exploratory",
+  "input_sha256": {
+    "src/computetrace/controlled.py": "80d43f7b5838b79cf09d7349fa7a894cfdb079c3475a3d98064801de277b693e",
+    "docs/repetition-protocol.md": "f5f5d2eb5ecd34ba9b6ffeb9670363c0bcadc8cc1e4ebfe591dafe98ff4ce289",
+    "results/controlled-history/features.csv": "c4125183a309bf9f53241857f2a3b0aa98db2d57d961a22d51ca43650f663aff",
+    "results/controlled-history/ground_truth.csv": "fb962c7421c5cbcd9d986a27d65840540e1faaa794dce883f497dd15795a5276",
+    "results/controlled-history/corpus.json": "2411bb5e9945a6be14e6cdade731ea318a123c42f2378628aa1f6b167b1c41f0"
+  },
+  "device": "cuda",
+  "cpu_threads": 4,
+  "precision": "bf16 autocast with fp32 weights",
+  "tokens_per_step": 4096,
+  "optimizer": "AdamW",
+  "gradient_clipping": 1.0,
+  "schedules": [
+    {
+      "run_id": "repeat-1x-64101",
+      "size": "1m",
+      "seed": 64101,
+      "width": 128,
+      "blocks": 4,
+      "max_steps": 2440,
+      "checkpoint_steps": [
+        61,
+        122,
+        244,
+        488,
+        732,
+        1220,
+        1708,
+        2440
+      ],
+      "arm": "baseline",
+      "lr": 0.0003,
+      "weight_decay": 0.01,
+      "init_std": 0.02,
+      "passes": 1,
+      "source_positions": 9994240
+    },
+    {
+      "run_id": "repeat-10x-64101",
+      "size": "1m",
+      "seed": 64101,
+      "width": 128,
+      "blocks": 4,
+      "max_steps": 2440,
+      "checkpoint_steps": [
+        61,
+        122,
+        244,
+        488,
+        732,
+        1220,
+        1708,
+        2440
+      ],
+      "arm": "baseline",
+      "lr": 0.0003,
+      "weight_decay": 0.01,
+      "init_std": 0.02,
+      "passes": 10,
+      "source_positions": 999424
+    },
+    {
+      "run_id": "repeat-10x-64102",
+      "size": "1m",
+      "seed": 64102,
+      "width": 128,
+      "blocks": 4,
+      "max_steps": 2440,
+      "checkpoint_steps": [
+        61,
+        122,
+        244,
+        488,
+        732,
+        1220,
+        1708,
+        2440
+      ],
+      "arm": "baseline",
+      "lr": 0.0003,
+      "weight_decay": 0.01,
+      "init_std": 0.02,
+      "passes": 10,
+      "source_positions": 999424
+    },
+    {
+      "run_id": "repeat-1x-64102",
+      "size": "1m",
+      "seed": 64102,
+      "width": 128,
+      "blocks": 4,
+      "max_steps": 2440,
+      "checkpoint_steps": [
+        61,
+        122,
+        244,
+        488,
+        732,
+        1220,
+        1708,
+        2440
+      ],
+      "arm": "baseline",
+      "lr": 0.0003,
+      "weight_decay": 0.01,
+      "init_std": 0.02,
+      "passes": 1,
+      "source_positions": 9994240
+    },
+    {
+      "run_id": "repeat-1x-64103",
+      "size": "1m",
+      "seed": 64103,
+      "width": 128,
+      "blocks": 4,
+      "max_steps": 2440,
+      "checkpoint_steps": [
+        61,
+        122,
+        244,
+        488,
+        732,
+        1220,
+        1708,
+        2440
+      ],
+      "arm": "baseline",
+      "lr": 0.0003,
+      "weight_decay": 0.01,
+      "init_std": 0.02,
+      "passes": 1,
+      "source_positions": 9994240
+    },
+    {
+      "run_id": "repeat-10x-64103",
+      "size": "1m",
+      "seed": 64103,
+      "width": 128,
+      "blocks": 4,
+      "max_steps": 2440,
+      "checkpoint_steps": [
+        61,
+        122,
+        244,
+        488,
+        732,
+        1220,
+        1708,
+        2440
+      ],
+      "arm": "baseline",
+      "lr": 0.0003,
+      "weight_decay": 0.01,
+      "init_std": 0.02,
+      "passes": 10,
+      "source_positions": 999424
+    }
+  ]
+}

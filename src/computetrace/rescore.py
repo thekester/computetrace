@@ -38,12 +38,13 @@ def validation_masks(spans, length, context=CONTEXT):
 
 
 @torch.inference_mode()
-def measure(rows, masks, ids):
+def measure(rows, masks, ids, *, roots=None):
     results = []
     x = torch.tensor(ids[:-1].astype(np.int64)).reshape(-1, CONTEXT)
     y = torch.tensor(ids[1:].astype(np.int64)).reshape(-1, CONTEXT)
     for index, row in enumerate(rows):
-        path = Path("cache/controlled-main") / row["trajectory"] / f"step{int(row['step']):05d}.pt"
+        root = Path("cache/controlled-main") if roots is None else roots[row["trajectory"]]
+        path = root / row["trajectory"] / f"step{int(row['step']):05d}.pt"
         if sha256_file(path) != row["weights_hash"]:
             raise ValueError(f"Unverified checkpoint {path}")
         state = torch.load(path, weights_only=True, map_location="cpu")

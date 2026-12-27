@@ -1,0 +1,13 @@
+{
+  "status": "exploratory",
+  "manifest": "d0ac7985fbfc8e6c1405f1145529c0214fd956220aeddc76fd900061774b6bf5",
+  "pilot_runs": 6,
+  "new_runs": 14,
+  "checkpoints": 160,
+  "calibration_n": 75,
+  "extension_inputs": {
+    "features.csv": "3c615a8005648449c2a787f9e32077638234b00add56030521756120319c459c",
+    "ground_truth.csv": "ba61016a60fac24c22e89f01544f1dcb37587d0d2d50391a907a6327c523687b",
+    "launch.json": "e5388fff0d61cb3f5b6bf84047941d7daf0b8ee0f033a8921d598fcb591bbe94"
+  }
+}

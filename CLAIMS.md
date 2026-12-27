@@ -22,6 +22,17 @@
 | Width, initialization or matrix layout may explain part of the transfer gap. | `HYPOTHESIS`. Cross-family comparisons vary several properties together. | [Independent confirmation designs](docs/limitations.md#proposed-independent-confirmation) |
 | The within-Pythia improvement extends to independently trained trajectories from another architecture family. | `INCONCLUSIVE`. The trajectory analysis covers one architecture family and holds the released calibration predictions fixed. | [Panel and next prospective evaluation](docs/statistical-rigor.md) |
 
+## Temporal extrapolation and repetition
+
+| Claim | Status and scope | Evidence and reproduction |
+|---|---|---|
+| At fixed presentations, the combined estimate varies non-monotonically with the prefix length. | `EXPLORATORY` on four conditions at five seeds. On the original validation block the five-pass to one-pass ratio was 1.056 and the ten-pass ratio was 0.962. Six of twenty runs came from the pilot. | [Endpoint estimates and limitations](results/repetition-extension/REPORT.md), [paired observations](results/repetition-extension/pairs.csv) |
+| The five-pass increase in estimated presentations persists across validation samples. | `CONTRADICTED` on the same models. The ratio fell to 0.963 on four additional blocks pooled, and 0.940 after removing overlapping windows. Direct loss differences also changed sign. The result depends on the text sample. | [Validation analysis](results/repetition-validation/REPORT.md), [block and mask results](results/repetition-validation/summary.csv) |
+| The weights-only extrapolation gap disappears when moments include all matrix entries. | `CONTRADICTED` in the exploratory 1,000-step diagnostic. The factor fell from 5.38× to 5.00×. In both fits 13/15 trajectories exceeded 2×. | [Analysis and commands](docs/campaign-evidence.md), [robust summaries](results/temporal-representation/summary.csv) |
+| The 1,000-step diagnostic is reproducible. | `REPRODUCED` arithmetic on an `EXPLORATORY` design. Weights alone yield 32, 3 and 43 tolerance hits on 47 later checkpoints for full, early and count-matched late calibration. | [Methods and commands](docs/temporal-generalization.md), [individual estimates](results/temporal-generalization/predictions.csv) |
+| Adding weights to loss reduces early-calibrated Ridge error on later targets. | `INCONCLUSIVE` in the exploratory diagnostic. Trajectory-mean log₁₀ MAE gain +0.002 [−0.019, +0.021]. Tolerance accuracy fell by 21.7 points on average across trajectories. | [Paired effects](results/temporal-generalization/paired.csv), [deletion sensitivity](results/temporal-generalization/seed_deletions.csv) |
+| Repeating a shorter prefix ten times changes endpoint estimates at a fixed training budget. | `EXPLORATORY`. Combined Ridge gave a geometric ratio of 0.976 across three new initialization pairs. Individual contrasts differed in sign. Equivalence remains untested. | [Local prospective protocol](docs/repetition-protocol.md), [observations and commands](docs/repetition-results.md) |
+
 ## Representation audit
 
 | Claim | Status and scope | Evidence and reproduction |

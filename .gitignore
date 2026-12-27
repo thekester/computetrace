@@ -6,3 +6,7 @@ __pycache__/
 cache/
 results/**/work/
 results/smoke/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.synctex.gz

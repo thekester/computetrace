@@ -2,5 +2,7 @@
 *.json text eol=lf
 *.csv text eol=lf
 *.py text eol=lf
+docs/repetition-protocol.md text eol=lf
+docs/repetition-extension.md text eol=lf
 *.pdf binary
 *.png binary

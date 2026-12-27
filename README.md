@@ -1,5 +1,23 @@
 # ComputeTrace
 
+**[Training Token Estimates from Weights Depend on the Calibration Window](paper/main.pdf)**
+
+Research preprint by Théophile Avenel. [LaTeX source, figures and reproduction instructions](paper/README.md)
+
+## What can a checkpoint reveal about training history?
+
+| Research question | Evidence and scope |
+|---|---|
+| Do weights add information beyond validation loss? | In the [controlled TinyStories holdout](docs/controlled-history.md#held-out-estimates), adding weights reduced geometric error from 1.11× to 1.06×. Both fits reached 225/225 within ±30%. Most test durations fell inside calibration support. |
+| How far do estimates extrapolate? | On 47 later checkpoints, weights-only Ridge reached 3/47 hits after early calibration and 43/47 with the same count of later examples. The [temporal study](docs/temporal-generalization.md) reports signed errors, power-law comparisons and trajectory uncertainty. |
+| What changes when training data repeat? | At five passes the combined token estimate rose 5.6% on the [original validation block](results/repetition-extension/REPORT.md) and fell 3.7% on [four additional blocks pooled](results/repetition-validation/REPORT.md), relative to one pass. All 20 runs had the same actual budget. |
+
+These are exploratory results. The [preregistered paired-grid experiment](docs/preregistration-paired-grid.md) started separately on 27 December 2026 after verification of the published trainer and input hashes. [Extrapolation figure](results/temporal-generalization/extrapolation.pdf) · [Repetition figure](results/repetition-pilot/repetition.pdf)
+
+The [guide to 22 papers](docs/campaign-evidence.md) connects published methods to these experiments. With all-entry moments, 13 of 15 trajectories still exceed a 2× error factor for early-calibrated weights-only Ridge. The [four-condition repetition study](docs/repetition-extension.md) reuses the six pilot runs and adds fourteen. A [validation follow-up](results/repetition-validation/REPORT.md) checks the estimates and direct language-model losses on four additional blocks of text.
+
+## Study overview
+
 The [trajectory-level uncertainty analysis](docs/statistical-rigor.md) reuses the released standard Pythia predictions and compares trajectory, seed-block and checkpoint resampling. The [scientific methodology](docs/research-methodology.md) covers reproducibility, benchmark selection, and leakage. The [claim register](CLAIMS.md) records the status and scope of each result.
 
 ComputeTrace tests whether language-model checkpoints contain enough information to estimate cumulative pretraining tokens. It compares simple weight statistics with language-model loss, then measures how the estimates hold up on an unseen model size and a different training family. The public pilot and the reanalysis run on a laptop CPU. The archived TinyStories cohort trained locally with GPU autocast and FP32 weights.

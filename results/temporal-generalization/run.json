@@ -1,0 +1,38 @@
+{
+  "status": "exploratory",
+  "inputs": {
+    "results/controlled-history/features.csv": "c4125183a309bf9f53241857f2a3b0aa98db2d57d961a22d51ca43650f663aff",
+    "results/controlled-history/ground_truth.csv": "fb962c7421c5cbcd9d986a27d65840540e1faaa794dce883f497dd15795a5276",
+    "configs/controlled-history.json": "34a444ef4d8c165d32fde85c46d8a2775221183b3d767ff81c7ce1b90657cd34"
+  },
+  "python": "3.11.9",
+  "numpy": "1.26.4",
+  "sklearn": "1.9.1",
+  "scipy": "1.17.1",
+  "rows": 225,
+  "predictions": 14182,
+  "panels": {
+    "loss": [
+      "validation_nll"
+    ],
+    "weights": [
+      "weight_rms",
+      "weight_layer_rms_cv",
+      "weight_last_first_rms",
+      "weight_near_zero",
+      "weight_skew",
+      "weight_kurtosis"
+    ],
+    "loss+weights": [
+      "validation_nll",
+      "weight_rms",
+      "weight_layer_rms_cv",
+      "weight_last_first_rms",
+      "weight_near_zero",
+      "weight_skew",
+      "weight_kurtosis"
+    ]
+  },
+  "bootstrap_draws": 20000,
+  "bootstrap_seed": 433
+}

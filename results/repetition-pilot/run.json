@@ -1,0 +1,10 @@
+{
+  "status": "exploratory",
+  "manifest": "86c722c9c2a3c0cc3a756e7762bf9cfe481d33b5166c9d0f198ab781d4480ed2",
+  "calibration_n": 75,
+  "inputs": {
+    "features.csv": "173d9e2b05d60e4b96776f572cdef791d5e9dfefd1af134693232b1671d24f16",
+    "ground_truth.csv": "b34bd6cffb30b0c6fa2e341a76acfd98d816daa557c968355e154c61b3a2c10d",
+    "launch.json": "897552b11dfbdd8bc5a3d0f693e47a8c6445f97b4adeafcffab2512ae466dacc"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "status": "EXPLORATORY",
+  "mode": "replay",
+  "torch": "2.9.1+cpu",
+  "threads": 2,
+  "calibration": 75,
+  "endpoints": 20,
+  "losses_sha256": "bef5d81831f1c2622580edc8029a5e8382c67764559075db2633f7d90dacda15",
+  "validation_shard_sha256": "33406a6206554cfc279c29c11f4df51528af487aa1a602b075566fc83c49dcab"
+}
